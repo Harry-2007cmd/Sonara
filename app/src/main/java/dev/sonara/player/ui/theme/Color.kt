@@ -1,0 +1,38 @@
+package dev.sonara.player.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Dark theme: deep charcoal with electric lime accent (modern music-app feel).
+val SonaraPrimary = Color(0xFFC7F36A)
+val SonaraOnPrimary = Color(0xFF1A2600)
+val SonaraPrimaryContainer = Color(0xFF3A4D12)
+val SonaraOnPrimaryContainer = Color(0xFFE2FF9A)
+val SonaraSecondary = Color(0xFF9FD8C8)
+val SonaraOnSecondary = Color(0xFF07372F)
+val SonaraSecondaryContainer = Color(0xFF214E45)
+val SonaraOnSecondaryContainer = Color(0xFFBAF4E4)
+val SonaraBackground = Color(0xFF0F1115)
+val SonaraOnBackground = Color(0xFFE7E9EE)
+val SonaraSurface = Color(0xFF0F1115)
+val SonaraOnSurface = Color(0xFFE7E9EE)
+val SonaraSurfaceVariant = Color(0xFF2A2F38)
+val SonaraOnSurfaceVariant = Color(0xFFB8C0CC)
+val SonaraError = Color(0xFFFFB4AB)
+val SonaraOnError = Color(0xFF690005)
+
+val SonaraLightPrimary = Color(0xFF4C6700)
+val SonaraLightOnPrimary = Color(0xFFFFFFFF)
+val SonaraLightPrimaryContainer = Color(0xFFC7F36A)
+val SonaraLightOnPrimaryContainer = Color(0xFF151F00)
+val SonaraLightSecondary = Color(0xFF3A665C)
+val SonaraLightOnSecondary = Color(0xFFFFFFFF)
+val SonaraLightSecondaryContainer = Color(0xFFBCECDF)
+val SonaraLightOnSecondaryContainer = Color(0xFF00201B)
+val SonaraLightBackground = Color(0xFFF7F8FA)
+val SonaraLightOnBackground = Color(0xFF181B20)
+val SonaraLightSurface = Color(0xFFF7F8FA)
+val SonaraLightOnSurface = Color(0xFF181B20)
+val SonaraLightSurfaceVariant = Color(0xFFDFE4EA)
+val SonaraLightOnSurfaceVariant = Color(0xFF43484F)
+val SonaraLightError = Color(0xFFBA1A1A)
+val SonaraLightOnError = Color(0xFFFFFFFF)

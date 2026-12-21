@@ -1,0 +1,368 @@
+package dev.sonara.player.playback
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.content.ContextCompat
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
+import com.google.common.util.concurrent.ListenableFuture
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.sonara.player.data.model.PlayerUiState
+import dev.sonara.player.data.model.QueueSnapshot
+import dev.sonara.player.data.model.Song
+import dev.sonara.player.data.recommendation.RankingTrainer
+import dev.sonara.player.data.repository.MusicRepository
+import dev.sonara.player.util.QueueOps
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+@UnstableApi
+class SonaraPlayerController @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val repository: MusicRepository,
+    private val trainer: RankingTrainer,
+) : PlayerController {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val _state = MutableStateFlow(PlayerUiState())
+    override val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    private var controller: MediaController? = null
+    private var connectFuture: ListenableFuture<MediaController>? = null
+    private var tickerJob: Job? = null
+    private var persistJob: Job? = null
+    private var queueSongs: List<Song> = emptyList()
+    private var activeSongId: Long? = null
+
+    private val playerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            controller?.let { mc ->
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    activeSongId?.let { logEvent(it, "complete", 1f) }
+                }
+                publish(mc)
+                persistQueue(mc)
+                currentSong()?.let { song -> logEvent(song.id, "play", 0f) }
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) {
+                activeSongId?.let { logEvent(it, "complete", 1f) }
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            controller?.let { mc ->
+                publish(mc)
+                updateTicker(isPlaying)
+            }
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+            controller?.let { mc ->
+                publish(mc)
+                persistQueue(mc)
+            }
+        }
+
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            controller?.let { mc ->
+                publish(mc)
+                persistQueue(mc)
+            }
+        }
+
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            reportCurrentUnplayable()
+        }
+    }
+
+    override fun connect() {
+        if (controller != null || connectFuture != null) return
+        val future = MediaController.Builder(context, PlaybackService.sessionToken(context)).buildAsync()
+        connectFuture = future
+        val executor = ContextCompat.getMainExecutor(context)
+        future.addListener(
+            {
+                try {
+                    val mc = future.get()
+                    connectFuture = null
+                    controller = mc
+                    mc.addListener(playerListener)
+                    scope.launch {
+                        restoreQueue(mc)
+                        updateTicker(mc.isPlaying)
+                    }
+                } catch (t: Throwable) {
+                    _state.update { it.copy(error = t.message ?: "Could not connect to the player") }
+                    connectFuture = null
+                }
+            },
+            executor,
+        )
+    }
+
+    override fun disconnect() {
+        tickerJob?.cancel()
+        tickerJob = null
+        controller?.removeListener(playerListener)
+        controller = null
+        connectFuture?.let { MediaController.releaseFuture(it) }
+        connectFuture = null
+        _state.value = PlayerUiState()
+    }
+
+    override fun playSongs(songs: List<Song>, startIndex: Int) {
+        val mc = controller ?: return
+        val playable = songs.filter { it.isPlayable }
+        if (playable.isEmpty()) return
+        val index = startIndex.coerceIn(0, playable.lastIndex)
+        queueSongs = playable
+        mc.setMediaItems(playable.map(::toMediaItem), index, 0L)
+        mc.prepare()
+        mc.play()
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    override fun shufflePlay(songs: List<Song>) {
+        val mc = controller ?: return
+        val playable = songs.filter { it.isPlayable }
+        if (playable.isEmpty()) return
+        queueSongs = playable
+        mc.setMediaItems(playable.map(::toMediaItem), 0, 0L)
+        mc.shuffleModeEnabled = true
+        mc.prepare()
+        mc.play()
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    override fun addToQueue(songs: List<Song>) {
+        val mc = controller ?: return
+        val playable = songs.filter { it.isPlayable }
+        if (playable.isEmpty()) return
+        mc.addMediaItems(playable.map(::toMediaItem))
+        queueSongs = QueueOps.ensureUniqueById(queueSongs + playable) { it.id }
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    override fun playNext(songs: List<Song>) {
+        val mc = controller ?: return
+        val playable = songs.filter { it.isPlayable }
+        if (playable.isEmpty()) return
+        val insertAt = (mc.currentMediaItemIndex + 1).coerceAtMost(mc.mediaItemCount)
+        mc.addMediaItems(insertAt, playable.map(::toMediaItem))
+        queueSongs = QueueOps.ensureUniqueById(QueueOps.insertAt(queueSongs, insertAt, playable)) { it.id }
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    override fun removeFromQueue(index: Int) {
+        val mc = controller ?: return
+        if (index !in 0 until mc.mediaItemCount) return
+        mc.removeMediaItem(index)
+        queueSongs = QueueOps.remove(queueSongs, index)
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    override fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        val mc = controller ?: return
+        if (fromIndex !in 0 until mc.mediaItemCount || toIndex !in 0 until mc.mediaItemCount) return
+        mc.moveMediaItem(fromIndex, toIndex)
+        queueSongs = QueueOps.move(queueSongs, fromIndex, toIndex)
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    override fun clearQueue() {
+        val mc = controller ?: return
+        mc.clearMediaItems()
+        queueSongs = emptyList()
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    override fun togglePlayPause() {
+        val mc = controller ?: return
+        if (mc.isPlaying) mc.pause() else mc.play()
+        publish(mc)
+    }
+
+    override fun play() {
+        controller?.let { it.play(); publish(it) }
+    }
+
+    override fun pause() {
+        controller?.let { it.pause(); publish(it) }
+    }
+
+    override fun skipNext() {
+        controller?.let { mc ->
+            logCurrent("skip")
+            mc.seekToNextMediaItem()
+            publish(mc)
+        }
+    }
+
+    override fun skipPrevious() {
+        controller?.let { mc ->
+            logCurrent("skip")
+            mc.seekToPreviousMediaItem()
+            publish(mc)
+        }
+    }
+
+    override fun seekTo(positionMs: Long) {
+        controller?.let { mc ->
+            mc.seekTo(positionMs.coerceAtLeast(0L))
+            publish(mc)
+            persistQueue(mc)
+        }
+    }
+
+    override fun setShuffle(enabled: Boolean) {
+        controller?.let { mc -> mc.shuffleModeEnabled = enabled }
+    }
+
+    override fun cycleRepeatMode() {
+        controller?.let { mc ->
+            mc.repeatMode = when (mc.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
+    override fun reportCurrentUnplayable() {
+        val mc = controller ?: return
+        val index = mc.currentMediaItemIndex
+        val song = queueSongs.getOrNull(index) ?: return
+        scope.launch { repository.markMissing(listOf(song.id)) }
+        mc.removeMediaItem(index)
+        queueSongs = QueueOps.remove(queueSongs, index)
+        publish(mc)
+        persistQueue(mc)
+        _state.update { it.copy(error = "This file is unavailable. Re-import the folder to relocate it.") }
+    }
+
+    private suspend fun restoreQueue(mc: MediaController) {
+        val snapshot = repository.observeQueue().first()
+        val ids = snapshot.songIds.ifEmpty {
+            (0 until mc.mediaItemCount).mapNotNull { index ->
+                mc.getMediaItemAt(index).mediaId.toLongOrNull()
+            }
+        }
+        val songs = repository.getSongs(ids).filter { it.isPlayable }
+        queueSongs = songs
+        if (songs.isNotEmpty() && mc.mediaItemCount == 0) {
+            val index = snapshot.currentIndex.coerceIn(0, songs.lastIndex)
+            mc.setMediaItems(songs.map(::toMediaItem), index, snapshot.positionMs)
+            mc.shuffleModeEnabled = snapshot.shuffle
+            mc.repeatMode = snapshot.repeatMode
+            mc.prepare()
+        }
+        publish(mc)
+    }
+
+    /** The progress ticker only runs while audio is playing, avoiding idle UI recomposition. */
+    private fun updateTicker(playing: Boolean) {
+        if (!playing) {
+            tickerJob?.cancel()
+            tickerJob = null
+            return
+        }
+        if (tickerJob?.isActive == true) return
+        tickerJob = scope.launch {
+            while (isActive) {
+                controller?.let(::publish)
+                delay(500L)
+            }
+        }
+    }
+
+    private fun currentSong(): Song? = queueSongs.getOrNull(controller?.currentMediaItemIndex ?: -1)
+
+    private fun logCurrent(type: String) {
+        val mc = controller ?: return
+        val song = currentSong() ?: return
+        val ratio = if (mc.duration > 0L) mc.currentPosition.toFloat() / mc.duration else 0f
+        logEvent(song.id, type, ratio.coerceIn(0f, 1f))
+    }
+
+    private fun logEvent(songId: Long, type: String, ratio: Float) {
+        scope.launch {
+            runCatching { repository.logPlayEvent(songId, type, ratio) }
+            runCatching { trainer.record(type) }
+        }
+    }
+
+    private fun publish(mc: MediaController) {
+        val index = mc.currentMediaItemIndex
+        activeSongId = queueSongs.getOrNull(index)?.id
+        val next = PlayerUiState(
+            isConnected = true,
+            currentSong = queueSongs.getOrNull(index),
+            currentIndex = index,
+            isPlaying = mc.isPlaying,
+            positionMs = mc.currentPosition.coerceAtLeast(0L),
+            durationMs = if (mc.duration == C.TIME_UNSET) 0L else mc.duration,
+            shuffle = mc.shuffleModeEnabled,
+            repeatMode = mc.repeatMode,
+            queue = queueSongs,
+        )
+        // StateFlow skips equal values; avoid allocating/emitting a new state when nothing changed.
+        if (next != _state.value) _state.value = next
+    }
+
+    private fun persistQueue(mc: MediaController) {
+        persistJob?.cancel()
+        val snapshot = QueueSnapshot(
+            songIds = queueSongs.map { it.id },
+            currentIndex = mc.currentMediaItemIndex,
+            shuffle = mc.shuffleModeEnabled,
+            repeatMode = mc.repeatMode,
+            positionMs = mc.currentPosition,
+        )
+        persistJob = scope.launch {
+            delay(300L)
+            repository.saveQueue(snapshot)
+        }
+    }
+
+    private fun toMediaItem(song: Song): MediaItem = MediaItem.Builder()
+        .setUri(Uri.parse(song.uri))
+        .setMediaId(song.id.toString())
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(song.title)
+                .setArtist(song.artist)
+                .setAlbumTitle(song.album)
+                .apply {
+                    song.artPath?.let { setArtworkUri(Uri.fromFile(File(it))) }
+                }
+                .build(),
+        )
+        .build()
+}

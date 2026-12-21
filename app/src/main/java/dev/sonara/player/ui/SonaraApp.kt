@@ -1,0 +1,382 @@
+package dev.sonara.player.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import dev.sonara.player.data.model.PlayerUiState
+import dev.sonara.player.data.model.Song
+import dev.sonara.player.ui.components.SongArtwork
+import dev.sonara.player.ui.home.HomeScreen
+import dev.sonara.player.ui.library.AddToPlaylistDialog
+import dev.sonara.player.ui.library.LibraryScreen
+import dev.sonara.player.ui.player.PlayerScreen
+import dev.sonara.player.ui.playlists.PlaylistsScreen
+import dev.sonara.player.ui.search.SearchScreen
+import dev.sonara.player.ui.settings.SettingsScreen
+
+private sealed class RootRoute(val route: String, val label: String) {
+    data object Home : RootRoute("home", "Home")
+    data object Library : RootRoute("library", "Library")
+    data object Playlists : RootRoute("playlists", "Playlists")
+    data object Settings : RootRoute("settings", "Settings")
+    data object Search : RootRoute("search", "Search")
+    data object NowPlaying : RootRoute("now_playing/{songId}", "Now Playing") {
+        fun create(songId: Long? = null) = "now_playing/${songId ?: -1L}"
+    }
+}
+
+private val bottomRoutes = listOf(RootRoute.Home, RootRoute.Library, RootRoute.Playlists, RootRoute.Settings)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SonaraApp() {
+    val navController = rememberNavController()
+    val viewModel: SonaraViewModel = hiltViewModel()
+    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    var pendingPlaylistSong by remember { mutableStateOf<Song?>(null) }
+
+    LaunchedEffect(Unit) {
+        // Player connection is owned by SonaraViewModel.init/connect().
+        viewModel.playerState
+    }
+
+    LaunchedEffect(playerState.error) {
+        val error = playerState.error
+        if (!error.isNullOrBlank()) {
+            val result = snackbarHostState.showSnackbar(message = error, actionLabel = "Re-import")
+            if (result == SnackbarResult.ActionPerformed) {
+                navController.navigate(RootRoute.Settings.route) {
+                    launchSingleTop = true
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(snackbarMessage) {
+        val message = snackbarMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            viewModel.consumeSnackbar()
+        }
+    }
+
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    val showChrome = currentRoute != RootRoute.NowPlaying.route
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            if (showChrome) {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text("Sonara", fontWeight = FontWeight.SemiBold)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { navController.navigate(RootRoute.Search.route) { launchSingleTop = true } }) {
+                            Icon(Icons.Default.Search, contentDescription = "Search")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                )
+            }
+        },
+        bottomBar = {
+            if (showChrome) {
+                Column(
+                    modifier = Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.96f)),
+                            ),
+                        )
+                        .padding(top = 8.dp),
+                ) {
+                    playerState.currentSong?.let { song ->
+                        MiniPlayer(
+                            state = playerState,
+                            song = song,
+                            onOpen = { navController.navigate(RootRoute.NowPlaying.create(song.id)) { launchSingleTop = true } },
+                            onTogglePlayPause = viewModel::togglePlayPause,
+                            onNext = viewModel::skipNext,
+                        )
+                    }
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+                        tonalElevation = 0.dp,
+                    ) {
+                        bottomRoutes.forEach { route ->
+                            val selected = currentRoute == route.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(route.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(route.icon(), contentDescription = route.label) },
+                                label = { Text(route.label) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { inner ->
+        NavHost(
+            navController = navController,
+            startDestination = RootRoute.Home.route,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inner),
+        ) {
+            composable(RootRoute.Home.route) {
+                HomeScreen(
+                    onShuffleAll = viewModel::shuffleAll,
+                    onPlaySong = { songs, index -> viewModel.playSongs(songs, index) },
+                    onPlayNext = { viewModel.playNext(it) },
+                    onAddToQueue = { viewModel.addToQueue(it) },
+                    onAddToPlaylist = { pendingPlaylistSong = it },
+                    onImportMusic = {
+                        navController.navigate(RootRoute.Settings.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onPlayStyle = viewModel::playStyle,
+                    onAddStyleToQueue = viewModel::addStyleToQueue,
+                    queueSongIds = playerState.queue.map { it.id }.toSet(),
+                )
+            }
+            composable(RootRoute.Library.route) {
+                LibraryScreen(
+                    playlists = playlists,
+                    onPlaySong = { songs, index -> viewModel.playSongs(songs, index) },
+                    onPlayNext = { viewModel.playNext(it) },
+                    onAddToQueue = { viewModel.addToQueue(it) },
+                    onCreatePlaylist = { name, ids -> viewModel.createPlaylist(name, ids) },
+                    onAddToPlaylist = { playlistId, ids -> viewModel.addSongsToPlaylist(playlistId, ids) },
+                    onImportMusic = {
+                        navController.navigate(RootRoute.Settings.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                )
+            }
+            composable(RootRoute.Playlists.route) {
+                PlaylistsScreen(
+                    queueSongs = playerState.queue,
+                    onPlaySong = { songs, index -> viewModel.playSongs(songs, index) },
+                    onPlayNext = { viewModel.playNext(it) },
+                    onAddToQueue = { viewModel.addToQueue(it) },
+                    onAddToPlaylist = { playlistId, ids -> viewModel.addSongsToPlaylist(playlistId, ids) },
+                )
+            }
+            composable(RootRoute.Settings.route) {
+                SettingsScreen(onMessage = viewModel::showMessage)
+            }
+            composable(RootRoute.Search.route) {
+                SearchScreen(
+                    onPlaySong = { songs, index -> viewModel.playSongs(songs, index) },
+                    onPlayNext = { viewModel.playNext(it) },
+                    onAddToQueue = { viewModel.addToQueue(it) },
+                    onAddToPlaylist = { pendingPlaylistSong = it },
+                )
+            }
+            composable(
+                route = RootRoute.NowPlaying.route,
+                arguments = listOf(navArgument("songId") { type = NavType.LongType; defaultValue = -1L }),
+            ) {
+                PlayerScreen(
+                    state = playerState,
+                    onBack = { navController.popBackStack() },
+                    onTogglePlayPause = viewModel::togglePlayPause,
+                    onNext = viewModel::skipNext,
+                    onPrevious = viewModel::skipPrevious,
+                    onSeekTo = viewModel::seekTo,
+                    onToggleShuffle = { viewModel.setShuffle(!playerState.shuffle) },
+                    onCycleRepeat = viewModel::cycleRepeatMode,
+                    onMoveQueueItem = viewModel::moveQueueItem,
+                    onRemoveFromQueue = viewModel::removeFromQueue,
+                )
+            }
+        }
+    }
+
+    pendingPlaylistSong?.let { song ->
+        AddToPlaylistDialog(
+            playlists = playlists,
+            onDismiss = { pendingPlaylistSong = null },
+            onCreate = { name ->
+                viewModel.createPlaylist(name, listOf(song.id))
+                pendingPlaylistSong = null
+            },
+            onSelect = { playlistId ->
+                viewModel.addSongsToPlaylist(playlistId, listOf(song.id))
+                pendingPlaylistSong = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun MiniPlayer(
+    state: PlayerUiState,
+    song: Song,
+    onOpen: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val duration = (state.durationMs.takeIf { it > 0 } ?: song.durationMs).coerceAtLeast(1L)
+    val progress = (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clickable(onClick = onOpen),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SongArtwork(artPath = song.artPath, size = 48)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = onTogglePlayPause) {
+                        Icon(
+                            if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (state.isPlaying) "Pause" else "Play",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                IconButton(onClick = onNext) {
+                    Icon(Icons.Default.SkipNext, contentDescription = "Next")
+                }
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 10.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(99.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+            )
+        }
+    }
+}
+
+private fun RootRoute.icon() = when (this) {
+    RootRoute.Home -> Icons.Default.Home
+    RootRoute.Library -> Icons.Default.LibraryMusic
+    RootRoute.Playlists -> Icons.AutoMirrored.Filled.PlaylistPlay
+    RootRoute.Settings -> Icons.Default.Settings
+    RootRoute.Search -> Icons.Default.Search
+    RootRoute.NowPlaying -> Icons.Default.PlayArrow
+}

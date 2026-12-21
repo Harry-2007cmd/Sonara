@@ -1,0 +1,31 @@
+package dev.sonara.player.util
+
+/** Pure queue helpers; kept separate from Media3 so ordering rules can be unit tested. */
+object QueueOps {
+    fun <T> insertAt(list: List<T>, index: Int, items: List<T>): List<T> {
+        if (items.isEmpty()) return list
+        val at = index.coerceIn(0, list.size)
+        return list.toMutableList().apply { addAll(at, items) }
+    }
+
+    fun <T> remove(list: List<T>, index: Int): List<T> {
+        if (index !in list.indices) return list
+        return list.filterIndexed { i, _ -> i != index }
+    }
+
+    fun <T> move(list: List<T>, fromIndex: Int, toIndex: Int): List<T> {
+        if (fromIndex !in list.indices || toIndex !in list.indices || fromIndex == toIndex) return list
+        return list.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+    }
+
+    fun <T> ensureUniqueById(items: List<T>, idOf: (T) -> Long): List<T> {
+        if (items.isEmpty()) return items
+        val seen = HashSet<Long>()
+        val result = ArrayList<T>(items.size)
+        var hadDuplicate = false
+        for (item in items) {
+            if (seen.add(idOf(item))) result.add(item) else hadDuplicate = true
+        }
+        return if (hadDuplicate) result else items
+    }
+}
