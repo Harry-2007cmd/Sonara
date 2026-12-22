@@ -1,8 +1,8 @@
 package dev.sonara.player.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,19 +13,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,8 +40,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,10 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,6 +75,7 @@ import dev.sonara.player.ui.player.PlayerScreen
 import dev.sonara.player.ui.playlists.PlaylistsScreen
 import dev.sonara.player.ui.search.SearchScreen
 import dev.sonara.player.ui.settings.SettingsScreen
+import dev.sonara.player.ui.theme.OliveSage
 
 private sealed class RootRoute(val route: String, val label: String) {
     data object Home : RootRoute("home", "Home")
@@ -88,7 +90,6 @@ private sealed class RootRoute(val route: String, val label: String) {
 
 private val bottomRoutes = listOf(RootRoute.Home, RootRoute.Library, RootRoute.Playlists, RootRoute.Settings)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SonaraApp() {
     val navController = rememberNavController()
@@ -99,11 +100,6 @@ fun SonaraApp() {
     val snackbarHostState = remember { SnackbarHostState() }
 
     var pendingPlaylistSong by remember { mutableStateOf<Song?>(null) }
-
-    LaunchedEffect(Unit) {
-        // Player connection is owned by SonaraViewModel.init/connect().
-        viewModel.playerState
-    }
 
     LaunchedEffect(playerState.error) {
         val error = playerState.error
@@ -128,48 +124,23 @@ fun SonaraApp() {
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showChrome = currentRoute != RootRoute.NowPlaying.route
+    // Only Home carries the global "Sonara" header; every other screen draws its own title.
+    val showHomeHeader = currentRoute == RootRoute.Home.route
+    val needsStatusInset = showChrome && !showHomeHeader
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            if (showChrome) {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text("Sonara", fontWeight = FontWeight.SemiBold)
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { navController.navigate(RootRoute.Search.route) { launchSingleTop = true } }) {
-                            Icon(Icons.Default.Search, contentDescription = "Search")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
+            if (showHomeHeader) {
+                HomeHeader(
+                    onSearch = { navController.navigate(RootRoute.Search.route) { launchSingleTop = true } },
                 )
             }
         },
         bottomBar = {
             if (showChrome) {
-                Column(
-                    modifier = Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.96f)),
-                            ),
-                        )
-                        .padding(top = 8.dp),
-                ) {
+                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
                     playerState.currentSong?.let { song ->
                         MiniPlayer(
                             state = playerState,
@@ -179,8 +150,9 @@ fun SonaraApp() {
                             onNext = viewModel::skipNext,
                         )
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f),
+                        containerColor = MaterialTheme.colorScheme.background,
                         tonalElevation = 0.dp,
                     ) {
                         bottomRoutes.forEach { route ->
@@ -197,9 +169,9 @@ fun SonaraApp() {
                                 icon = { Icon(route.icon(), contentDescription = route.label) },
                                 label = { Text(route.label) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
@@ -216,7 +188,8 @@ fun SonaraApp() {
             startDestination = RootRoute.Home.route,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(inner),
+                .padding(inner)
+                .then(if (needsStatusInset) Modifier.statusBarsPadding() else Modifier),
         ) {
             composable(RootRoute.Home.route) {
                 HomeScreen(
@@ -268,6 +241,7 @@ fun SonaraApp() {
             }
             composable(RootRoute.Search.route) {
                 SearchScreen(
+                    onBack = { navController.popBackStack() },
                     onPlaySong = { songs, index -> viewModel.playSongs(songs, index) },
                     onPlayNext = { viewModel.playNext(it) },
                     onAddToQueue = { viewModel.addToQueue(it) },
@@ -311,6 +285,53 @@ fun SonaraApp() {
 }
 
 @Composable
+private fun HomeHeader(onSearch: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Sonara", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.width(10.dp))
+        OfflinePill()
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onSearch) {
+            Icon(Icons.Default.Search, contentDescription = "Search")
+        }
+    }
+}
+
+@Composable
+private fun OfflinePill() {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(OliveSage),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "Offline",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 private fun MiniPlayer(
     state: PlayerUiState,
     song: Song,
@@ -323,36 +344,37 @@ private fun MiniPlayer(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clickable(onClick = onOpen),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
-        shadowElevation = 8.dp,
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.clickable(onClick = onOpen)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SongArtwork(artPath = song.artPath, size = 48)
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                    Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SongArtwork(artPath = song.artPath, size = 36)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(song.title) }
+                        if (song.artist.isNotBlank()) append("  ·  ${song.artist}")
+                    },
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                IconButton(onClick = onTogglePlayPause) {
+                    Icon(
+                        if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (state.isPlaying) "Pause" else "Play",
+                    )
                 }
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp)) {
-                    IconButton(onClick = onTogglePlayPause) {
-                        Icon(
-                            if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (state.isPlaying) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-                }
-                Spacer(Modifier.width(4.dp))
                 IconButton(onClick = onNext) {
                     Icon(Icons.Default.SkipNext, contentDescription = "Next")
                 }
@@ -361,12 +383,9 @@ private fun MiniPlayer(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 10.dp)
-                    .height(3.dp)
-                    .clip(RoundedCornerShape(99.dp)),
+                    .height(2.dp),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                trackColor = Color.Transparent,
             )
         }
     }

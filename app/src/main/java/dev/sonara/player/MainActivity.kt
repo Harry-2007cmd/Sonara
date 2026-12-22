@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        var dynamicColor by mutableStateOf(true)
+        var dynamicColor by mutableStateOf(false)
         lifecycleScope.launch {
             preferences.prefs.collect { dynamicColor = it.dynamicColor }
         }

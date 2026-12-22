@@ -18,7 +18,7 @@ private val Context.sonaraDataStore: DataStore<Preferences> by preferencesDataSt
 
 data class AppPrefs(
     val treeUris: Set<String> = emptySet(),
-    val dynamicColor: Boolean = true,
+    val dynamicColor: Boolean = false,
     val aiEnabled: Boolean = false,
     val rerankWeights: Map<String, Float> = emptyMap(),
 )
@@ -37,7 +37,7 @@ class AppPreferences @Inject constructor(
     val prefs: Flow<AppPrefs> = context.sonaraDataStore.data.map { p ->
         AppPrefs(
             treeUris = p[Keys.TREE_URIS] ?: emptySet(),
-            dynamicColor = p[Keys.DYNAMIC_COLOR] ?: true,
+            dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
             aiEnabled = p[Keys.AI_ENABLED] ?: false,
             rerankWeights = decodeWeights(p[Keys.RERANK_WEIGHTS]),
         )
