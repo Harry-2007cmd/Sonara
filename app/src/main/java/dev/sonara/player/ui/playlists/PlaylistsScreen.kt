@@ -1,37 +1,50 @@
 package dev.sonara.player.ui.playlists
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +53,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -47,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sonara.player.data.model.PlaylistInfo
 import dev.sonara.player.data.model.Song
 import dev.sonara.player.ui.components.EmptyState
+import dev.sonara.player.ui.components.PaperCard
 import dev.sonara.player.ui.components.SongRow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,50 +98,74 @@ fun PlaylistsScreen(
         return
     }
 
-    Scaffold(
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showCreate = true },
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("New playlist") },
-            )
-        },
-    ) { inner ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inner),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item {
-                Text("Playlists", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { saveQueueDialog = true }, enabled = queueSongs.isNotEmpty()) {
-                        Text("Save queue as playlist")
-                    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Playlists", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                Button(onClick = { showCreate = true }, shape = RoundedCornerShape(50)) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("New playlist", fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
 
-            if (playlists.isEmpty()) {
-                item {
-                    EmptyState(
-                        title = "No playlists yet",
-                        body = "Create a playlist or save your current queue.",
+        if (playlists.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(
+                    title = "No playlists yet",
+                    body = "Create a playlist or save your current queue.",
+                )
+            }
+        } else {
+            items(playlists, key = { it.id }) { playlist ->
+                PlaylistTile(
+                    playlist = playlist,
+                    onOpen = { openPlaylist = playlist },
+                    onRename = { renameTarget = playlist },
+                    onDelete = { deleteTarget = playlist },
+                )
+            }
+        }
+
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            val enabled = queueSongs.isNotEmpty()
+            PaperCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (enabled) 1f else 0.5f),
+                onClick = { if (enabled) saveQueueDialog = true },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "Save queue as playlist",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
                     )
-                }
-            } else {
-                items(playlists, key = { it.id }) { playlist ->
-                    PlaylistCard(
-                        playlist = playlist,
-                        onOpen = { openPlaylist = playlist },
-                        onRename = { renameTarget = playlist },
-                        onDelete = { deleteTarget = playlist },
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            item { Spacer(Modifier.height(88.dp)) }
         }
     }
 
@@ -150,7 +192,7 @@ fun PlaylistsScreen(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete playlist?") },
+            title = { Text("Delete playlist?", style = MaterialTheme.typography.titleLarge) },
             text = { Text("\"${target.name}\" will be removed. Songs stay in your library.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.delete(target.id); deleteTarget = null }) { Text("Delete") }
@@ -174,31 +216,99 @@ fun PlaylistsScreen(
 }
 
 @Composable
-private fun PlaylistCard(
+private fun PlaylistTile(
     playlist: PlaylistInfo,
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.padding(horizontal = 6.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(playlist.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${playlist.songCount} songs", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var menuOpen by remember { mutableStateOf(false) }
+    PaperCard(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            PlaylistMosaic(seed = playlist.id, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+            Spacer(Modifier.size(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        playlist.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${playlist.songCount} songs",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = "Playlist actions",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Rename") },
+                            onClick = { menuOpen = false; onRename() },
+                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            onClick = { menuOpen = false; onDelete() },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                        )
+                    }
+                }
             }
-            IconButton(onClick = onRename) { Icon(Icons.Default.Edit, contentDescription = "Rename") }
-            IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
+        }
+    }
+}
+
+/** Generated 2x2 cover in the brand palette. Each playlist gets a stable, different colour mix. */
+@Composable
+private fun PlaylistMosaic(seed: Long, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val palette = listOf(
+        colors.primary,
+        colors.secondary,
+        colors.tertiary,
+        colors.primaryContainer,
+        colors.secondaryContainer,
+        colors.tertiaryContainer,
+    )
+    val tiles = List(4) { i -> palette[(seed + i).mod(palette.size.toLong()).toInt()] }
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(12.dp)),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        repeat(2) { row ->
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                repeat(2) { col ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .background(tiles[row * 2 + col]),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                            tint = Color.White.copy(alpha = 0.55f),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -218,12 +328,14 @@ private fun PlaylistDetailScreen(
     val songs by songsFlow.collectAsStateWithLifecycle()
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(playlist.name, maxLines = 1) },
+                title = { Text(playlist.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { inner ->
@@ -231,16 +343,28 @@ private fun PlaylistDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { if (songs.isNotEmpty()) onPlaySong(songs, 0) }, enabled = songs.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = { if (songs.isNotEmpty()) onPlaySong(songs, 0) },
+                        enabled = songs.isNotEmpty(),
+                        shape = RoundedCornerShape(50),
+                    ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
                         Text("Play")
                     }
-                    TextButton(onClick = { onAddToQueue(songs) }, enabled = songs.isNotEmpty()) { Text("Add to queue") }
+                    OutlinedButton(
+                        onClick = { onAddToQueue(songs) },
+                        enabled = songs.isNotEmpty(),
+                        shape = RoundedCornerShape(50),
+                    ) { Text("Add to queue") }
                 }
             }
             if (songs.isEmpty()) {
@@ -257,7 +381,11 @@ private fun PlaylistDetailScreen(
                             onAddToPlaylist = {},
                         )
                         IconButton(onClick = { onRemoveSong(song.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Remove from playlist")
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Remove from playlist",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -277,7 +405,7 @@ private fun NameDialog(
     var name by rememberSaveable(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
             OutlinedTextField(
                 value = name,
