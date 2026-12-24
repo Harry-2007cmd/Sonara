@@ -51,6 +51,12 @@ class SonaraPlayerController @Inject constructor(
     private var queueSongs: List<Song> = emptyList()
     private var activeSongId: Long? = null
 
+    private val controllerListener = object : MediaController.Listener {
+        override fun onDisconnected(controller: MediaController) {
+            disconnect()
+        }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             controller?.let { mc ->
@@ -97,7 +103,9 @@ class SonaraPlayerController @Inject constructor(
 
     override fun connect() {
         if (controller != null || connectFuture != null) return
-        val future = MediaController.Builder(context, PlaybackService.sessionToken(context)).buildAsync()
+        val future = MediaController.Builder(context, PlaybackService.sessionToken(context))
+            .setListener(controllerListener)
+            .buildAsync()
         connectFuture = future
         val executor = ContextCompat.getMainExecutor(context)
         future.addListener(
@@ -123,11 +131,18 @@ class SonaraPlayerController @Inject constructor(
     override fun disconnect() {
         tickerJob?.cancel()
         tickerJob = null
-        controller?.removeListener(playerListener)
+        val mc = controller
         controller = null
+        mc?.removeListener(playerListener)
+        mc?.release()
         connectFuture?.let { MediaController.releaseFuture(it) }
         connectFuture = null
         _state.value = PlayerUiState()
+    }
+
+    override fun onAppTaskRemoved() {
+        controller?.let { persistQueue(it, immediate = true) }
+        disconnect()
     }
 
     override fun playSongs(songs: List<Song>, startIndex: Int) {
@@ -336,7 +351,7 @@ class SonaraPlayerController @Inject constructor(
         if (next != _state.value) _state.value = next
     }
 
-    private fun persistQueue(mc: MediaController) {
+    private fun persistQueue(mc: MediaController, immediate: Boolean = false) {
         persistJob?.cancel()
         val snapshot = QueueSnapshot(
             songIds = queueSongs.map { it.id },
@@ -346,7 +361,7 @@ class SonaraPlayerController @Inject constructor(
             positionMs = mc.currentPosition,
         )
         persistJob = scope.launch {
-            delay(300L)
+            if (!immediate) delay(300L)
             repository.saveQueue(snapshot)
         }
     }

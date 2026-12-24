@@ -12,12 +12,18 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionToken
+import dagger.hilt.android.AndroidEntryPoint
 import dev.sonara.player.MainActivity
 import dev.sonara.player.R
+import javax.inject.Inject
 
 /** Foreground service that owns the ExoPlayer instance and the system media session. */
+@AndroidEntryPoint
 @UnstableApi
 class PlaybackService : MediaSessionService() {
+    @Inject
+    lateinit var playerController: PlayerController
+
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
 
@@ -56,6 +62,22 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    /**
+     * Media3's default keeps audio playing when the task is removed during active playback.
+     * Sonara must stop whenever the app leaves the Recent apps list.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        playerController.onAppTaskRemoved()
+        player?.pause()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        session?.release()
+        session = null
+        player?.release()
+        player = null
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
 
     override fun onDestroy() {
         session?.release()

@@ -7,6 +7,8 @@ Sonara is an offline-first, private Android music player for locally downloaded 
 - **Phase 1 (Playable MVP): implemented.** Folder import (SAF), incremental scanning, local library (songs/artists/albums/genres/folders), search/sort, background playback with notification controls, queue reorder/persistence, and playlists.
 - **Phase 2 (categorization upgrade): implemented.** ID3v2/ID3v1 fallback for thin platform tags, on-device style/energy classification for untagged tracks, and a unified Genres & Styles library tab.
 - **Phase 3 (on-device recommendations): implemented.** Local play-event logging (play/skip/complete), deterministic on-device embeddings, DataStore-backed re-ranking weights, cold-start diversity fallback, and Home sections for recommendations, style chips, and Next up.
+- **UI (Retro-HiFi Light): applied.** Warm oatmeal/espresso Material 3 light theme with terracotta/olive-sage accents, dynamic-color switch, immersive Now Playing overlay, mini player, and bottom navigation.
+- **Playback lifecycle: fixed.** Audio continues while the app is in the background or the screen is asleep, and stops immediately when Sonara leaves the Recent apps list (swipe away, Clear all, Force stop, or system cleanup). The queue and position are saved on removal and reopen paused.
 
 ### Performance notes
 
@@ -15,6 +17,7 @@ Sonara is an offline-first, private Android music player for locally downloaded 
 - Recommendation ranking runs off the main thread, uses a lightweight song-count query for the empty state, and ignores unchanged results.
 - Listening-feedback weight updates are batched into a single DataStore write.
 - Style classification results and indexed songs are written in batches.
+- Queue state is persisted with a 300 ms debounce, flushed immediately on app-task removal, and the in-app `MediaController` is released so the foreground service can be destroyed cleanly.
 
 See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the full build plan and decisions. See [`UI_DESIGN_HANDOFF.md`](UI_DESIGN_HANDOFF.md) for the screen-by-screen feature brief to give to a designer.
 
@@ -44,7 +47,19 @@ See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the
 3. Use a **JDK 17+** toolchain (AGP 9.5 requires JDK 17 or newer). The project uses the Gradle wrapper (`9.9.4`).
 4. Sync Gradle and run the `app` configuration on an Android device or emulator running **API 26+**.
 
-> **Note:** A local Android SDK is configured through `local.properties`. `:app:assembleDebug` and `:app:testDebugUnitTest` pass (16 unit tests); instrumented tests still require a connected device/emulator.
+Command line (PowerShell, from the project root):
+
+```powershell
+# Only needed if local.properties points to a missing SDK folder:
+$env:ANDROID_HOME = "C:\Users\LENOVO\AppData\Local\Android\Sdk"
+
+.\gradlew.bat :app:assembleDebug      # APK -> app\build\outputs\apk\debug\app-debug.apk
+.\gradlew.bat :app:installDebug       # build + install on a connected device/emulator
+.\gradlew.bat test                    # JVM unit tests
+.\gradlew.bat connectedAndroidTest    # instrumented tests (device/emulator required)
+```
+
+> **Note:** `local.properties` sets `sdk.dir`; if that directory does not exist on your machine, either update it or set `ANDROID_HOME` as shown above. Add `--offline` to any Gradle command to use cached dependencies only.
 
 ## How to use
 
@@ -52,7 +67,7 @@ See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the
 2. Go to **Settings -> Import music folder** and pick a folder via the system folder picker (SAF). The URI permission is persisted so the folder can be rescanned.
 3. Trigger a rescan from Settings when you add or remove files.
 4. Browse and play from **Home** or **Library** (Songs / Artists / Albums / Genres / Folders), or use search.
-5. Use the mini/full player for playback controls; manage the queue (reorder/remove), create playlists, and control playback from the system notification/background session.
+5. Use the mini/full player for playback controls; manage the queue (reorder/remove), create playlists, and control playback from the system notification/background session. Playback continues in the background and with the screen off, and stops when the app is removed from Recent apps.
 6. In **Settings -> On-device intelligence**, enable AI recommendations and rebuild style tags. Home then shows local recommendations, style chips, and Next up suggestions.
 
 ## Permissions
@@ -81,25 +96,73 @@ app/src/main/java/dev/sonara/player/
 │   └── repository/                     # Repository layer
 ├── work/                               # WorkManager index + style workers
 ├── di/                                 # Hilt modules
-├── playback/                           # Media3 PlaybackService + session
+├── playback/                           # PlaybackService, PlayerController, SonaraPlayerController
 ├── ui/
-│   ├── library/                        # Library screens and view models
-│   ├── player/                         # Mini/full player UI
-│   └── theme/                          # Material 3 theming
-└── util/                               # Pure helpers (e.g., Fingerprint, QueueOps)
+│   ├── home/                           # Home sections, style chips, Next up
+│   ├── library/                        # Library screens, dialogs, view models
+│   ├── player/                         # Full-screen Now Playing
+│   ├── playlists/                      # Playlist screens
+│   ├── search/                         # Search screen
+│   ├── settings/                       # Import, preferences, WorkManager triggers
+│   ├── components/                     # Shared song rows and artwork
+│   └── theme/                          # Retro-HiFi Light Material 3 theming
+└── util/                               # Pure helpers (Fingerprint, QueueOps)
 ```
 
 **Data model (summary):** `Song` (document URI, metadata, duration/size, fingerprint, availability), normalized `Artist`/`Album`/`Genre` groupings, `Playlist` + `PlaylistSong` (ordered), `QueueState` (queue, index, shuffle/repeat, position), DataStore for imported tree URIs and preferences, plus `PlayEvent` and `AudioFeature` entities for on-device recommendations.
 
+### Playback lifecycle
+
+`PlaybackService` is a Media3 `MediaSessionService` foreground service (`foregroundServiceType="mediaPlayback"`) that owns a single `ExoPlayer` with `USAGE_MEDIA` / `AUDIO_CONTENT_TYPE_MUSIC` and audio-becoming-noisy handling. `SonaraViewModel` connects to it through a singleton `SonaraPlayerController` holding a `MediaController`.
+
+Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio playing when a session is active and the task is removed — which on OEM skins such as Xiaomi/HyperOS leaves the service and notification alive after swiping the app away from Recent apps. `PlaybackService` overrides `onTaskRemoved()` to:
+
+1. Flush the current queue snapshot (song IDs, index, shuffle/repeat, position) to Room and disconnect the in-app `MediaController` (`PlayerController.onAppTaskRemoved()`).
+2. Pause the player, remove the foreground notification (`stopForeground(STOP_FOREGROUND_REMOVE)`).
+3. Release the `MediaSession` and `ExoPlayer`, and call `stopSelf()`.
+
+`MediaController.Listener.onDisconnected()` resets the singleton controller so reopening Sonara reconnects, restores the queue at the saved position, and stays paused. Pressing Home or turning the screen off does **not** invoke `onTaskRemoved()`, so background playback continues. Force stop and process kills stop audio at the OS level.
+
+### Caching and persistence
+
+| Layer | Mechanism | Details |
+| --- | --- | --- |
+| Album art (disk) | `ArtCache` | Extracted embedded artwork is written to `filesDir/art/<fingerprint>.jpg` (path stored on `SongEntity.artPath`); skips rewriting if size matches, rejects path-separator characters, `clear()` deletes all `.jpg` entries. |
+| Library / queue / features (disk) | Room (`sonara.db`, v1) | 7 entities with indices on `fingerprint` (unique), `artist`, `album`, playlist position; `Flow`-based DAOs; batched upserts (100–200 rows); `queue_meta` seeded on create. |
+| Settings & learned weights (disk) | DataStore Preferences (`sonara_prefs`) | SAF tree URIs, dynamic color, AI toggle, serialized re-ranking weights; updates batched via `adjustWeights`. |
+| Audio bytes | **None** | No `CacheDataSource` / `SimpleCache` for ExoPlayer; audio streams directly from SAF document URIs and library files are never copied. |
+| Images (memory/disk) | Coil Compose defaults | Not customized in code; Coil's default memory/disk caches handle decoded artwork from `artPath`. |
+| Network / HTTP | **None** | Offline-only app; no OkHttp, no HTTP cache, no network calls. |
+| Indexing (in-memory) | `HashSet` of fingerprints | `FolderIndexer` loads known fingerprints once per scan, tracks `seen` fingerprints, and marks absent files unavailable after a scan. |
+| Recommendations (in-memory) | `Map` lookups + deterministic embeddings | 64-byte hashes from `StyleClassifier` (FNV-1a style hashing), cached in `audio_features`, combined with last 200 `PlayEvent` rows and DataStore weights on `Dispatchers.Default`; `distinctUntilChanged()` suppresses identical results. |
+| UI state | `StateFlow` + `WhileSubscribed(5_000)` | ViewModels keep flows active for 5 s after the last subscriber; `publish()` avoids re-emitting equal `PlayerUiState`; 500 ms position ticker only while playing; 300 ms debounce on queue writes. |
+
+Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, Coil `ImageLoader`/`DiskCache` tuning, ExoPlayer `SimpleCache`/`DownloadManager`, OkHttp/HTTP caching, Room FTS or migrations, WorkManager `Constraints` or periodic work. `WorkManager` uses unique-name work with `ExistingWorkPolicy.KEEP` to deduplicate index/style scans.
+
 ## Testing
 
 ```powershell
-.\gradlew.bat test
-.\gradlew.bat connectedAndroidTest
+.\gradlew.bat test                    # 16 JVM unit tests
+.\gradlew.bat :app:testDebugUnitTest  # debug variant only
+.\gradlew.bat connectedAndroidTest    # 1 instrumented test (device/emulator required)
 ```
 
-- `test` runs local JVM unit tests (fingerprinting, queue ordering, style classification, and recommendation ranking).
-- `connectedAndroidTest` runs instrumented tests on a connected device/emulator (requires an Android SDK and a running device).
+**JVM unit tests (`app/src/test/java`)**
+
+| File | Tests | Covers |
+| --- | --- | --- |
+| `util/FingerprintTest.kt` | 4 | SHA-256 fingerprint determinism, sensitivity to URI/size/name, lowercase hex ≤ 40 chars, blank display name |
+| `util/QueueOpsTest.kt` | 6 | `insertAt`, `remove`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation |
+| `data/classifier/StyleClassifierTest.kt` | 3 | Tagged genre confidence, folder-token style inference, deterministic 64-byte embedding |
+| `data/recommendation/OnDeviceRecommenderTest.kt` | 3 | Similar-style ranking after a completed play, AI disabled ignoring history, diverse cold-start selection |
+
+**Instrumented tests (`app/src/androidTest/java`)**
+
+| File | Tests | Covers |
+| --- | --- | --- |
+| `playback/PlaybackServiceInstrumentedTest.kt` | 1 | `MediaController` connects to `PlaybackService.sessionToken` within 5 s and exposes valid controller state |
+
+There are no `TODO`/`FIXME` markers in `app/src`. Instrumented tests require a connected device or emulator; no device is attached in this environment.
 
 ## Known limitations
 
@@ -107,4 +170,4 @@ app/src/main/java/dev/sonara/player/
 - No tag editing, lyrics, equalizer, Android Auto, streaming, or accounts.
 - The on-device classifier and ranker use deterministic local embeddings rather than a bundled pretrained TFLite artifact; no model download or network access is required.
 - Unsupported or corrupt files are indexed but marked unavailable and should not crash the queue.
-- Instrumented tests have not been run here because no device/emulator is connected; run them locally before shipping.
+- Tests must be executed on a machine with a valid Android SDK path (`local.properties` / `ANDROID_HOME`); no device/emulator is connected here, so instrumented tests have not been run.

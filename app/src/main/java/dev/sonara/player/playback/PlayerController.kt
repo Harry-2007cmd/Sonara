@@ -11,6 +11,9 @@ interface PlayerController {
     fun connect()
     fun disconnect()
 
+    /** Called when the app's task is removed from Recent apps: flush position and drop the session. */
+    fun onAppTaskRemoved()
+
     fun playSongs(songs: List<Song>, startIndex: Int = 0)
     fun shufflePlay(songs: List<Song>)
     fun addToQueue(songs: List<Song>)
