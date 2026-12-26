@@ -69,8 +69,7 @@ $env:ANDROID_HOME = "C:\Users\LENOVO\AppData\Local\Android\Sdk"
 .\gradlew.bat connectedAndroidTest    # instrumented tests (device/emulator required)
 
 
-"D:\Android\Sdk\build-tools\36.0.0\apksigner.bat" sign --ks sonara-release.jks --ks-key-alias sonara --out app-release.apk app\build\outputs\apk\release\app-release-unsigned.apk
-```
+
 
 > **Note:** `local.properties` sets `sdk.dir`; if that directory does not exist on your machine, either update it or set `ANDROID_HOME` as shown above. Add `--offline` to any Gradle command to use cached dependencies only.
 
