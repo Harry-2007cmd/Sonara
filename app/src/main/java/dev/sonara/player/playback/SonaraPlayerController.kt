@@ -175,6 +175,7 @@ class SonaraPlayerController @Inject constructor(
         if (playable.isEmpty()) return
         queueSongs = playable
         mc.setMediaItems(playable.map(::toMediaItem), 0, 0L)
+        mc.repeatMode = Player.REPEAT_MODE_OFF
         mc.shuffleModeEnabled = true
         mc.prepare()
         mc.play()
@@ -296,16 +297,22 @@ class SonaraPlayerController @Inject constructor(
     }
 
     override fun setShuffle(enabled: Boolean) {
-        controller?.let { mc -> mc.shuffleModeEnabled = enabled }
+        // Shuffle and repeat are exclusive: turning one on turns the other off.
+        controller?.let { mc ->
+            if (enabled) mc.repeatMode = Player.REPEAT_MODE_OFF
+            mc.shuffleModeEnabled = enabled
+        }
     }
 
     override fun cycleRepeatMode() {
         controller?.let { mc ->
-            mc.repeatMode = when (mc.repeatMode) {
+            val next = when (mc.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                 else -> Player.REPEAT_MODE_OFF
             }
+            if (next != Player.REPEAT_MODE_OFF) mc.shuffleModeEnabled = false
+            mc.repeatMode = next
         }
     }
 
@@ -338,7 +345,8 @@ class SonaraPlayerController @Inject constructor(
             val position = if (found >= 0) snapshot.positionMs else 0L
             mc.setMediaItems(songs.map(::toMediaItem), index, position)
             mc.shuffleModeEnabled = snapshot.shuffle
-            mc.repeatMode = snapshot.repeatMode
+            // A queue saved by an older version may have both on; shuffle wins.
+            mc.repeatMode = if (snapshot.shuffle) Player.REPEAT_MODE_OFF else snapshot.repeatMode
             mc.prepare()
         }
         publish(mc)
