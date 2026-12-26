@@ -2,6 +2,16 @@
 
 Sonara is an offline-first, private Android music player for locally downloaded music. It imports a user-selected folder via the Storage Access Framework, indexes audio files in place (without copying), and provides full background playback with a Media3-backed media session, queue management, playlists, and local library browsing. No backend, no accounts, and no internet connection are required.
 
+## Features
+
+- **Library:** folder import without copying files, rescan, browsing by songs, artists, albums, genres and styles, or folders, search, sorting (title, artist, recently added), multi-select, song tags and album art.
+- **Playback:** play/pause, next/previous, seek, shuffle or repeat, mini player, full Now Playing screen, background playback with notification and lock screen controls, pause on headphone unplug.
+- **Queue:** play next, add to queue, reorder, remove, restored after restart. Each song appears once.
+- **Playlists:** create, rename, delete, add and remove songs, save the queue as a playlist.
+- **Song management:** hide and restore songs, or delete files permanently.
+- **Recommendations (on device):** Home suggestions from listening history, style chips, Next up, and style tagging for songs without a genre.
+- **Look and privacy:** warm light theme with optional dynamic colour; works offline with no account or server.
+
 ## Status
 
 - **Phase 1 (Playable MVP): implemented.** Folder import (SAF), incremental scanning, local library (songs/artists/albums/genres/folders), search/sort, background playback with notification controls, queue reorder/persistence, and playlists.
@@ -35,7 +45,7 @@ See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the
 | DI | Hilt (+ AndroidX Hilt) | 2.61 / 1.4.0 |
 | Background work | WorkManager | 2.12.0 |
 | Preferences | DataStore (Preferences) | 1.3.0 |
-| Images | Coil Compose + Palette | 2.7.0 / 1.0.0 |
+| Images | Coil Compose | 2.7.0 |
 | On-device intelligence | Local style classifier + embedding re-ranker | built-in |
 | Coroutines | kotlinx-coroutines | 1.10.2 |
 | Min / Target / Compile SDK | Android API | 26 / 37 / 37.2 |
@@ -68,7 +78,10 @@ $env:ANDROID_HOME = "C:\Users\LENOVO\AppData\Local\Android\Sdk"
 3. Trigger a rescan from Settings when you add or remove files.
 4. Browse and play from **Home** or **Library** (Songs / Artists / Albums / Genres / Folders), or use search.
 5. Use the mini/full player for playback controls; manage the queue (reorder/remove), create playlists, and control playback from the system notification/background session. Playback continues in the background and with the screen off, and stops when the app is removed from Recent apps.
-6. Use the song overflow menu (or multi-select in Library) to remove a song from the queue or a playlist, **Hide from library** (kept out of library, playlists, queue, and future rescans; restore from Settings -> Hidden songs, which also brings it back to its playlists), or **Delete permanently** (deletes the audio file from the device and cleans up library/playlist/feature references).
+   - **Repeat** cycles Off → Repeat all → Repeat one (icon with a "1").
+   - **Shuffle** and **Repeat** are exclusive: turning one on turns the other off.
+   - **Play next** moves a song that is already queued; **Add to queue** skips it.
+6. Use the song overflow menu (or multi-select in Library) to remove a song from the queue or a playlist, **Hide from library** (kept out of library, playlists, queue, and future rescans; restore from Settings -> Hidden songs, which also brings it back to its playlists), or **Delete permanently** (deletes the audio file from the device and cleans up library/playlist/feature references). If the file cannot be deleted, the song stays in the library.
 7. In **Settings -> On-device intelligence**, enable AI recommendations and rebuild style tags. Home then shows local recommendations, style chips, and Next up suggestions.
 
 ## Permissions
@@ -133,7 +146,7 @@ Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio
 | Audio bytes | **None** | No `CacheDataSource` / `SimpleCache` for ExoPlayer; audio streams directly from SAF document URIs and library files are never copied. |
 | Images (memory/disk) | Coil Compose defaults | Not customized in code; Coil's default memory/disk caches handle decoded artwork from `artPath`. |
 | Network / HTTP | **None** | Offline-only app; no OkHttp, no HTTP cache, no network calls. |
-| Indexing (in-memory) | `HashSet` of fingerprints | `FolderIndexer` loads known fingerprints once per scan, tracks `seen` fingerprints, and marks absent files unavailable after a scan. |
+| Indexing (in-memory) | `HashSet` of fingerprints | `FolderIndexer` loads known fingerprints once per scan, and marks the files it sees as available again. A file is marked unavailable when playback of it fails. |
 | Recommendations (in-memory) | `Map` lookups + deterministic embeddings | 64-byte hashes from `StyleClassifier` (FNV-1a style hashing), cached in `audio_features`, combined with last 200 `PlayEvent` rows and DataStore weights on `Dispatchers.Default`; `distinctUntilChanged()` suppresses identical results. |
 | UI state | `StateFlow` + `WhileSubscribed(5_000)` | ViewModels keep flows active for 5 s after the last subscriber; `publish()` avoids re-emitting equal `PlayerUiState`; 500 ms position ticker only while playing; 300 ms debounce on queue writes. |
 
