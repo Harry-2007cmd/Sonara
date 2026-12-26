@@ -245,15 +245,26 @@ fun PaperCard(
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        shape = shape,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        content = content,
-    )
+    if (onClick != null) {
+        Card(
+            onClick = { onClick() },
+            modifier = modifier,
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            border = border,
+            content = content,
+        )
+    } else {
+        Card(
+            modifier = modifier,
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            border = border,
+            content = content,
+        )
+    }
 }
 
 @Composable
