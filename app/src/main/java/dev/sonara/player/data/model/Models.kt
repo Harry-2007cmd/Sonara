@@ -23,6 +23,7 @@ data class Song(
     val fingerprint: String,
     val isPlayable: Boolean = true,
     val metadataSource: String = "unknown",
+    val isHidden: Boolean = false,
 )
 
 data class GroupItem(
@@ -84,5 +85,10 @@ data class IndexResult(
     val inserted: Int = 0,
     val updated: Int = 0,
     val skipped: Int = 0,
+    val failed: Int = 0,
+)
+
+data class DeleteSongsResult(
+    val deleted: Int = 0,
     val failed: Int = 0,
 )

@@ -31,6 +31,8 @@ class FolderIndexer @Inject constructor(
         val treeUris = runCatching { prefs.prefs.first().treeUris }.getOrDefault(emptySet())
         val existing = runCatching { repository.allFingerprints().toHashSet() }
             .getOrElse { HashSet<String>() }
+        val hiddenUris = runCatching { repository.hiddenUris().toHashSet() }
+            .getOrElse { HashSet<String>() }
         val seen = HashSet<String>()
         val pending = ArrayList<Song>()
 
@@ -63,7 +65,7 @@ class FolderIndexer @Inject constructor(
                     val fingerprint = Fingerprint.of(documentUri, sizeBytes, displayName)
                     seen.add(fingerprint)
 
-                    if (fingerprint in existing) {
+                    if (fingerprint in existing || documentUri in hiddenUris) {
                         skipped++
                     } else {
                         pending.add(

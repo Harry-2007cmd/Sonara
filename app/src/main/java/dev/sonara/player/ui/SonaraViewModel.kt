@@ -105,6 +105,36 @@ class SonaraViewModel @Inject constructor(
         }
     }
 
+    fun hideSongs(songs: List<Song>) {
+        val ids = songs.map { it.id }.distinct()
+        if (ids.isEmpty()) return
+        player.removeSongsByIds(ids.toSet())
+        viewModelScope.launch {
+            repository.hideSongs(ids)
+            _snackbarMessage.value = if (ids.size == 1) {
+                "Song hidden. Restore it in Settings > Hidden songs."
+            } else {
+                "${ids.size} songs hidden. Restore them in Settings > Hidden songs."
+            }
+        }
+    }
+
+    fun deleteSongsPermanently(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        player.removeSongsByIds(songs.map { it.id }.toSet())
+        viewModelScope.launch {
+            val result = repository.deleteSongsPermanently(songs)
+            _snackbarMessage.value = when {
+                result.failed == 0 && result.deleted > 0 ->
+                    if (result.deleted == 1) "Song deleted permanently" else "${result.deleted} songs deleted permanently"
+                result.deleted == 0 ->
+                    "Couldn't delete ${if (songs.size == 1) "the song" else "the songs"}. Re-import the folder in Settings to grant write access."
+                else ->
+                    "Deleted ${result.deleted}; ${result.failed} could not be deleted. Re-import the folder in Settings to grant write access."
+            }
+        }
+    }
+
     fun removeFromQueue(index: Int) = player.removeFromQueue(index)
     fun moveQueueItem(from: Int, to: Int) = player.moveQueueItem(from, to)
     fun clearQueue() = player.clearQueue()

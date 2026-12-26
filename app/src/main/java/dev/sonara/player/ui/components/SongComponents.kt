@@ -25,7 +25,9 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -78,7 +80,11 @@ fun SongRow(
     onLongClick: (() -> Unit)? = null,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onAddToPlaylist: () -> Unit,
+    onAddToPlaylist: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onRemoveFromQueue: (() -> Unit)? = null,
+    onHide: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -129,11 +135,41 @@ fun SongRow(
                     onClick = { menuOpen = false; onAddToQueue() },
                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
                 )
-                DropdownMenuItem(
-                    text = { Text("Add to playlist") },
-                    onClick = { menuOpen = false; onAddToPlaylist() },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
-                )
+                if (onAddToPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text("Add to playlist") },
+                        onClick = { menuOpen = false; onAddToPlaylist() },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                    )
+                }
+                if (onRemoveFromQueue != null) {
+                    DropdownMenuItem(
+                        text = { Text("Remove from queue") },
+                        onClick = { menuOpen = false; onRemoveFromQueue() },
+                        leadingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
+                    )
+                }
+                if (onRemoveFromPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text("Remove from playlist") },
+                        onClick = { menuOpen = false; onRemoveFromPlaylist() },
+                        leadingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
+                    )
+                }
+                if (onHide != null) {
+                    DropdownMenuItem(
+                        text = { Text("Hide from library") },
+                        onClick = { menuOpen = false; onHide() },
+                        leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null) },
+                    )
+                }
+                if (onDelete != null) {
+                    DropdownMenuItem(
+                        text = { Text("Delete permanently") },
+                        onClick = { menuOpen = false; onDelete() },
+                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                    )
+                }
             }
         }
     }
@@ -209,26 +245,15 @@ fun PaperCard(
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    if (onClick != null) {
-        Card(
-            onClick = onClick,
-            modifier = modifier,
-            shape = shape,
-            colors = colors,
-            elevation = elevation,
-            border = border,
-            content = content,
-        )
-    } else {
-        Card(
-            modifier = modifier,
-            shape = shape,
-            colors = colors,
-            elevation = elevation,
-            border = border,
-            content = content,
-        )
-    }
+    Card(
+        onClick = onClick,
+        modifier = modifier,
+        shape = shape,
+        colors = colors,
+        elevation = elevation,
+        border = border,
+        content = content,
+    )
 }
 
 @Composable

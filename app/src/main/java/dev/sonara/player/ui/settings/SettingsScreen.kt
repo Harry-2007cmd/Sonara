@@ -18,15 +18,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,10 +39,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,17 +69,24 @@ fun SettingsScreen(
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    val hiddenSongs by viewModel.hiddenSongs.collectAsStateWithLifecycle()
     var notificationGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
+    var showHiddenSongs by rememberSaveable { mutableStateOf(false) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                 )
             } catch (_: SecurityException) {
-                // Some providers do not grant persistable permissions; indexing may still work for this session.
+                try {
+                    // Some providers only offer read access; playback still works, but deletion will ask to re-import.
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: SecurityException) {
+                    // Indexing may still work for this session.
+                }
             }
             viewModel.addTreeUri(uri.toString())
             enqueueIndex(context)
@@ -128,6 +140,29 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
+            }
+        }
+
+        item {
+            SettingsSection(title = "Hidden songs") {
+                Text(
+                    if (hiddenSongs.isEmpty()) {
+                        "No hidden songs. Hide a song from its menu to keep it out of your library without deleting the file."
+                    } else {
+                        "${hiddenSongs.size} ${if (hiddenSongs.size == 1) "song is" else "songs are"} hidden from your library, playlists, and queue."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = { showHiddenSongs = true },
+                    enabled = hiddenSongs.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, colors.outline),
+                ) {
+                    Text("Manage hidden songs")
+                }
             }
         }
 
@@ -245,6 +280,56 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showHiddenSongs) {
+        AlertDialog(
+            onDismissRequest = { showHiddenSongs = false },
+            title = { Text("Hidden songs", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                if (hiddenSongs.isEmpty()) {
+                    Text("No hidden songs.")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(hiddenSongs, key = { it.id }) { song ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        song.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        song.artist,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    viewModel.unhideSongs(listOf(song.id))
+                                    onMessage("Restored ${song.title}")
+                                }) {
+                                    Text("Unhide")
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHiddenSongs = false }) { Text("Done") }
+            },
+        )
     }
 }
 

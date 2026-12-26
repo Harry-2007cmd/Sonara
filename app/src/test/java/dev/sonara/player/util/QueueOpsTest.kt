@@ -62,6 +62,18 @@ class QueueOpsTest {
     }
 
     @Test
+    fun `removeByIds removes every matching song and returns original when nothing matches`() {
+        val base = listOf(Item(1, "a"), Item(2, "b"), Item(3, "c"), Item(2, "d"))
+
+        assertEquals(listOf(1L, 3L), QueueOps.removeByIds(base, setOf(2L)) { it.id }.map { it.id })
+        assertEquals(listOf(1L), QueueOps.removeByIds(base, setOf(2L, 3L)) { it.id }.map { it.id })
+        assertEquals(emptyList<Item>(), QueueOps.removeByIds(base, setOf(1L, 2L, 3L)) { it.id })
+
+        assertSame(base, QueueOps.removeByIds(base, emptySet()) { it.id })
+        assertSame(base, QueueOps.removeByIds(base, setOf(99L)) { it.id })
+    }
+
+    @Test
     fun `ensureUniqueById keeps first occurrence`() {
         val items = listOf(
             Item(1, "first-1"),

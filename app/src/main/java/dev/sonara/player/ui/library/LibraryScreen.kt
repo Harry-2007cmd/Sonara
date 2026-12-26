@@ -1,6 +1,7 @@
 package dev.sonara.player.ui.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -74,6 +77,8 @@ fun LibraryScreen(
     onAddToQueue: (List<Song>) -> Unit,
     onCreatePlaylist: (String, List<Long>) -> Unit,
     onAddToPlaylist: (Long, List<Long>) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
     onImportMusic: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -109,6 +114,8 @@ fun LibraryScreen(
             onAddToQueue = onAddToQueue,
             onCreatePlaylist = onCreatePlaylist,
             onAddToPlaylist = onAddToPlaylist,
+            onHideSongs = onHideSongs,
+            onDeleteSongs = onDeleteSongs,
             viewModel = viewModel,
         )
         return
@@ -157,6 +164,8 @@ fun LibraryScreen(
                 onPlayNext = { onPlayNext(selectedSongs); exitSelection() },
                 onAddToQueue = { onAddToQueue(selectedSongs); exitSelection() },
                 onAddToPlaylist = { pendingPlaylistSongs = selectedSongs },
+                onHide = { onHideSongs(selectedSongs); exitSelection() },
+                onDelete = { onDeleteSongs(selectedSongs); exitSelection() },
                 onClear = { exitSelection() },
             )
         }
@@ -205,6 +214,8 @@ fun LibraryScreen(
                             onPlayNext = { onPlayNext(listOf(song)) },
                             onAddToQueue = { onAddToQueue(listOf(song)) },
                             onAddToPlaylist = { pendingPlaylistSongs = listOf(song) },
+                            onHide = { onHideSongs(listOf(song)) },
+                            onDelete = { onDeleteSongs(listOf(song)) },
                         )
                     }
                 }
@@ -270,6 +281,8 @@ private fun SelectionBar(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onHide: () -> Unit,
+    onDelete: () -> Unit,
     onClear: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -297,11 +310,17 @@ private fun SelectionBar(
                     Icon(Icons.Default.Close, contentDescription = "Clear selection")
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 SelectionAction(Icons.Default.PlayArrow, "Play next", count > 0, onPlayNext)
                 SelectionAction(Icons.AutoMirrored.Filled.QueueMusic, "Add to queue", count > 0, onAddToQueue)
                 SelectionAction(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist", count > 0, onAddToPlaylist)
-                SelectionAction(Icons.Default.ClearAll, "Clear", true, onClear)
+                SelectionAction(Icons.Default.ClearAll, "Hide", count > 0, onHide)
+                SelectionAction(Icons.Default.Delete, "Delete", count > 0, onDelete)
             }
         }
     }
@@ -335,6 +354,8 @@ private fun GroupDetailScreen(
     onAddToQueue: (List<Song>) -> Unit,
     onCreatePlaylist: (String, List<Long>) -> Unit,
     onAddToPlaylist: (Long, List<Long>) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
     viewModel: LibraryViewModel,
 ) {
     val songsFlow = remember(tab, key) { viewModel.songsFor(tab, key) }
@@ -369,6 +390,8 @@ private fun GroupDetailScreen(
                     onPlayNext = { onPlayNext(listOf(song)) },
                     onAddToQueue = { onAddToQueue(listOf(song)) },
                     onAddToPlaylist = { pendingPlaylistSongs = listOf(song) },
+                    onHide = { onHideSongs(listOf(song)) },
+                    onDelete = { onDeleteSongs(listOf(song)) },
                 )
             }
         }

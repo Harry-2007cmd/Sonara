@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -68,22 +69,35 @@ class PlaybackService : MediaSessionService() {
      * Sonara must stop whenever the app leaves the Recent apps list.
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        // Flush the queue and release the in-app controller. No bound controller may remain, or
+        // stopSelf() cannot tear the service down cleanly.
         playerController.onAppTaskRemoved()
-        player?.pause()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        session?.release()
-        session = null
-        player?.release()
+        stopPlaybackAndSelf()
+        // Do not call super.onTaskRemoved(): after releasing the player/session it would try to
+        // pause the released session again. Media3 explicitly supports overriding this without
+        // calling super.
+    }
+
+    /** Stops audio, removes the notification/media controls, and stops the foreground service. */
+    private fun stopPlaybackAndSelf() {
+        val currentPlayer = player
+        val currentSession = session
         player = null
+        session = null
+
+        // Pause first so audio stops immediately even if a client remains bound. Release the
+        // session before the player so its player listener is detached while the player is alive.
+        currentPlayer?.pause()
+        currentSession?.release()
+        currentPlayer?.release()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        // Media3 cancels both the foreground notification and its posted notification id.
+        NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
         stopSelf()
-        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
-        session?.release()
-        session = null
-        player?.release()
-        player = null
+        stopPlaybackAndSelf()
         super.onDestroy()
     }
 

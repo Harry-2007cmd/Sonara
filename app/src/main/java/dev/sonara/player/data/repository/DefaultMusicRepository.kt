@@ -1,5 +1,10 @@
 package dev.sonara.player.data.repository
 
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.documentfile.provider.DocumentFile
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.sonara.player.data.db.AudioFeatureDao
 import dev.sonara.player.data.db.AudioFeatureEntity
 import dev.sonara.player.data.db.GroupProjection
@@ -15,20 +20,25 @@ import dev.sonara.player.data.db.SongDao
 import dev.sonara.player.data.db.SongEntity
 import dev.sonara.player.data.db.SonaraDatabase
 import dev.sonara.player.data.model.AudioFeatureModel
+import dev.sonara.player.data.model.DeleteSongsResult
 import dev.sonara.player.data.model.GroupItem
 import dev.sonara.player.data.model.PlayEventModel
 import dev.sonara.player.data.model.PlaylistInfo
 import dev.sonara.player.data.model.QueueSnapshot
 import dev.sonara.player.data.model.Song
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.FileNotFoundException
 import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class DefaultMusicRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     database: SonaraDatabase,
 ) : MusicRepository {
     private val songDao: SongDao = database.songDao()
@@ -73,11 +83,7 @@ class DefaultMusicRepository @Inject constructor(
         return ids.distinct().chunked(500).flatMap { chunk -> songDao.byIds(chunk) }.map(SongEntity::toModel)
     }
 
-    override suspend fun getSong(id: Long): Song? = songDao.byId(id)?.toModel()
-
     override suspend fun allPlayableSongs(): List<Song> = songDao.allPlayable().map(SongEntity::toModel)
-
-    override suspend fun randomSongs(limit: Int): List<Song> = songDao.random(limit).map(SongEntity::toModel)
 
     override suspend fun allFingerprints(): List<String> = songDao.allFingerprints()
 
@@ -94,6 +100,71 @@ class DefaultMusicRepository @Inject constructor(
     override suspend fun markPresent(fingerprints: List<String>) {
         if (fingerprints.isEmpty()) return
         fingerprints.chunked(500).forEach { chunk -> songDao.markPresent(chunk) }
+    }
+
+    override fun observeHiddenSongs(): Flow<List<Song>> =
+        songDao.observeHidden().map { list -> list.map(SongEntity::toModel) }
+
+    override suspend fun hiddenUris(): List<String> = songDao.hiddenUris()
+
+    override suspend fun hideSongs(songIds: List<Long>) {
+        val ids = songIds.distinct()
+        if (ids.isEmpty()) return
+        ids.chunked(500).forEach { chunk ->
+            songDao.setHidden(chunk, hidden = true)
+            playlistDao.removeSongsFromAllPlaylists(chunk)
+        }
+    }
+
+    override suspend fun unhideSongs(songIds: List<Long>) {
+        val ids = songIds.distinct()
+        if (ids.isEmpty()) return
+        ids.chunked(500).forEach { chunk -> songDao.setHidden(chunk, hidden = false) }
+    }
+
+    override suspend fun deleteSongsPermanently(songs: List<Song>): DeleteSongsResult =
+        withContext(Dispatchers.IO) {
+            if (songs.isEmpty()) return@withContext DeleteSongsResult()
+            var deleted = 0
+            var failed = 0
+            val deletedIds = ArrayList<Long>(songs.size)
+            for (song in songs) {
+                if (deleteAudioFile(song.uri)) {
+                    deletedIds += song.id
+                    deleted++
+                } else {
+                    failed++
+                }
+            }
+            if (deletedIds.isNotEmpty()) {
+                deletedIds.chunked(500).forEach { chunk ->
+                    playlistDao.removeSongsFromAllPlaylists(chunk)
+                    audioFeatureDao.deleteBySongIds(chunk)
+                    playEventDao.deleteBySongIds(chunk)
+                    songDao.deleteByIds(chunk)
+                }
+            }
+            DeleteSongsResult(deleted = deleted, failed = failed)
+        }
+
+    private fun deleteAudioFile(uriString: String): Boolean {
+        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return false
+        return try {
+            val document = DocumentFile.fromSingleUri(context, uri)
+            if (document == null || !document.exists()) return true
+            if (DocumentsContract.isDocumentUri(context, uri)) {
+                DocumentsContract.deleteDocument(context.contentResolver, uri) || document.delete()
+            } else {
+                document.delete()
+            }
+        } catch (e: FileNotFoundException) {
+            // The file is already gone; drop the stale library row as well.
+            true
+        } catch (e: SecurityException) {
+            false
+        } catch (t: Throwable) {
+            false
+        }
     }
 
     override fun observePlaylists(): Flow<List<PlaylistInfo>> =
@@ -164,10 +235,6 @@ class DefaultMusicRepository @Inject constructor(
     override suspend fun songsNeedingStyle(): List<Song> =
         songDao.songsNeedingStyle().map(SongEntity::toModel)
 
-    override suspend fun saveAudioFeature(feature: AudioFeatureModel) {
-        audioFeatureDao.upsert(feature.toEntity())
-    }
-
     override suspend fun saveAudioFeatures(features: List<AudioFeatureModel>) {
         if (features.isEmpty()) return
         features.chunked(200).forEach { chunk ->
@@ -195,6 +262,7 @@ private fun SongEntity.toModel() = Song(
     fingerprint = fingerprint,
     isPlayable = isPlayable,
     metadataSource = metadataSource,
+    isHidden = isHidden,
 )
 
 private fun Song.toEntity() = SongEntity(
@@ -216,6 +284,7 @@ private fun Song.toEntity() = SongEntity(
     fingerprint = fingerprint,
     isPlayable = isPlayable,
     metadataSource = metadataSource,
+    isHidden = isHidden,
 )
 
 private fun GroupProjection.toModel() = GroupItem(

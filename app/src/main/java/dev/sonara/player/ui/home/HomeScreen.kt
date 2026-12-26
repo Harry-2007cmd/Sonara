@@ -52,6 +52,8 @@ fun HomeScreen(
     onPlayNext: (List<Song>) -> Unit,
     onAddToQueue: (List<Song>) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
     onImportMusic: () -> Unit,
     onPlayStyle: (String) -> Unit,
     onAddStyleToQueue: (String) -> Unit,
@@ -143,6 +145,8 @@ fun HomeScreen(
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
             onAddToPlaylist = onAddToPlaylist,
+            onHideSongs = onHideSongs,
+            onDeleteSongs = onDeleteSongs,
             keyPrefix = "rec",
         )
 
@@ -169,6 +173,8 @@ fun HomeScreen(
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
                 onAddToPlaylist = onAddToPlaylist,
+                onHideSongs = onHideSongs,
+                onDeleteSongs = onDeleteSongs,
                 keyPrefix = "because-${section.seed.id}",
             )
         }
@@ -181,6 +187,8 @@ fun HomeScreen(
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
             onAddToPlaylist = onAddToPlaylist,
+            onHideSongs = onHideSongs,
+            onDeleteSongs = onDeleteSongs,
             keyPrefix = "next",
         )
 
@@ -264,6 +272,8 @@ private fun LazyListScope.recommendationSection(
     onPlayNext: (List<Song>) -> Unit,
     onAddToQueue: (List<Song>) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
     keyPrefix: String,
 ) {
     if (songs.isEmpty()) return
@@ -284,6 +294,8 @@ private fun LazyListScope.recommendationSection(
             onPlayNext = { onPlayNext(listOf(song)) },
             onAddToQueue = { onAddToQueue(listOf(song)) },
             onAddToPlaylist = { onAddToPlaylist(song) },
+            onHide = { onHideSongs(listOf(song)) },
+            onDelete = { onDeleteSongs(listOf(song)) },
         )
     }
 }

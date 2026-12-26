@@ -28,6 +28,8 @@ data class SongEntity(
     val fingerprint: String,
     val isPlayable: Boolean = true,
     val metadataSource: String = "unknown",
+    @ColumnInfo(defaultValue = "0")
+    val isHidden: Boolean = false,
 )
 
 @Entity(tableName = "playlists")

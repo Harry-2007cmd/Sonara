@@ -10,20 +10,21 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SongDao {
-    @Query("SELECT * FROM songs ORDER BY title COLLATE NOCASE ASC")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 ORDER BY title COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<SongEntity>>
 
-    @Query("SELECT COUNT(*) FROM songs")
+    @Query("SELECT COUNT(*) FROM songs WHERE isHidden = 0")
     fun observeCount(): Flow<Int>
 
     @Query(
         """
         SELECT * FROM songs
-        WHERE title LIKE '%' || :query || '%'
-           OR artist LIKE '%' || :query || '%'
-           OR album LIKE '%' || :query || '%'
-           OR genre LIKE '%' || :query || '%'
-           OR relativePath LIKE '%' || :query || '%'
+        WHERE isHidden = 0
+          AND (title LIKE '%' || :query || '%'
+            OR artist LIKE '%' || :query || '%'
+            OR album LIKE '%' || :query || '%'
+            OR genre LIKE '%' || :query || '%'
+            OR relativePath LIKE '%' || :query || '%')
         ORDER BY title COLLATE NOCASE ASC
         """,
     )
@@ -35,17 +36,29 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE id = :id")
     suspend fun byId(id: Long): SongEntity?
 
-    @Query("SELECT * FROM songs ORDER BY dateAdded DESC LIMIT :limit")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 ORDER BY dateAdded DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<SongEntity>>
 
-    @Query("SELECT * FROM songs WHERE isPlayable = 1 ORDER BY RANDOM() LIMIT :limit")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 AND isPlayable = 1 ORDER BY RANDOM() LIMIT :limit")
     suspend fun random(limit: Int): List<SongEntity>
 
-    @Query("SELECT * FROM songs WHERE isPlayable = 1 ORDER BY title COLLATE NOCASE ASC")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 AND isPlayable = 1 ORDER BY title COLLATE NOCASE ASC")
     suspend fun allPlayable(): List<SongEntity>
 
     @Query("SELECT fingerprint FROM songs")
     suspend fun allFingerprints(): List<String>
+
+    @Query("SELECT uri FROM songs WHERE isHidden = 1")
+    suspend fun hiddenUris(): List<String>
+
+    @Query("SELECT * FROM songs WHERE isHidden = 1 ORDER BY title COLLATE NOCASE ASC")
+    fun observeHidden(): Flow<List<SongEntity>>
+
+    @Query("UPDATE songs SET isHidden = :hidden WHERE id IN (:ids)")
+    suspend fun setHidden(ids: List<Long>, hidden: Boolean)
+
+    @Query("DELETE FROM songs WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
 
     @Upsert
     suspend fun upsertAll(songs: List<SongEntity>)
@@ -59,13 +72,13 @@ interface SongDao {
     @Query("UPDATE songs SET isPlayable = 1 WHERE fingerprint IN (:fingerprints)")
     suspend fun markPresent(fingerprints: List<String>)
 
-    @Query("SELECT artist AS `key`, artist AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE artist != '' GROUP BY artist ORDER BY artist COLLATE NOCASE ASC")
+    @Query("SELECT artist AS `key`, artist AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE isHidden = 0 AND artist != '' GROUP BY artist ORDER BY artist COLLATE NOCASE ASC")
     fun observeArtists(): Flow<List<GroupProjection>>
 
-    @Query("SELECT album AS `key`, album AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE album != '' GROUP BY album ORDER BY album COLLATE NOCASE ASC")
+    @Query("SELECT album AS `key`, album AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE isHidden = 0 AND album != '' GROUP BY album ORDER BY album COLLATE NOCASE ASC")
     fun observeAlbums(): Flow<List<GroupProjection>>
 
-    @Query("SELECT genre AS `key`, genre AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE genre != '' GROUP BY genre ORDER BY genre COLLATE NOCASE ASC")
+    @Query("SELECT genre AS `key`, genre AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE isHidden = 0 AND genre != '' GROUP BY genre ORDER BY genre COLLATE NOCASE ASC")
     fun observeGenres(): Flow<List<GroupProjection>>
 
     /**
@@ -80,7 +93,8 @@ interface SongDao {
                MAX(s.artPath) AS artPath
         FROM songs s
         LEFT JOIN audio_features af ON af.songId = s.id
-        WHERE COALESCE(NULLIF(s.genre, ''), NULLIF(af.label, '')) IS NOT NULL
+        WHERE s.isHidden = 0
+          AND COALESCE(NULLIF(s.genre, ''), NULLIF(af.label, '')) IS NOT NULL
           AND COALESCE(NULLIF(s.genre, ''), NULLIF(af.label, '')) != ''
         GROUP BY `key`
         ORDER BY `key` COLLATE NOCASE ASC
@@ -92,7 +106,8 @@ interface SongDao {
         """
         SELECT s.* FROM songs s
         LEFT JOIN audio_features af ON af.songId = s.id
-        WHERE COALESCE(NULLIF(s.genre, ''), NULLIF(af.label, '')) = :key
+        WHERE s.isHidden = 0
+          AND COALESCE(NULLIF(s.genre, ''), NULLIF(af.label, '')) = :key
         ORDER BY s.title COLLATE NOCASE ASC
         """,
     )
@@ -102,25 +117,26 @@ interface SongDao {
         """
         SELECT s.* FROM songs s
         LEFT JOIN audio_features af ON af.songId = s.id
-        WHERE (s.genre IS NULL OR s.genre = '') AND s.isPlayable = 1
+        WHERE s.isHidden = 0
+          AND (s.genre IS NULL OR s.genre = '') AND s.isPlayable = 1
           AND (af.songId IS NULL OR af.label IS NULL OR af.label = '')
         """,
     )
     suspend fun songsNeedingStyle(): List<SongEntity>
 
-    @Query("SELECT relativePath AS `key`, folderName AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE relativePath != '' GROUP BY relativePath ORDER BY relativePath COLLATE NOCASE ASC")
+    @Query("SELECT relativePath AS `key`, folderName AS displayName, COUNT(*) AS songCount, MAX(artPath) AS artPath FROM songs WHERE isHidden = 0 AND relativePath != '' GROUP BY relativePath ORDER BY relativePath COLLATE NOCASE ASC")
     fun observeFolders(): Flow<List<GroupProjection>>
 
-    @Query("SELECT * FROM songs WHERE artist = :key ORDER BY title COLLATE NOCASE ASC")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 AND artist = :key ORDER BY title COLLATE NOCASE ASC")
     fun songsOfArtist(key: String): Flow<List<SongEntity>>
 
-    @Query("SELECT * FROM songs WHERE album = :key ORDER BY trackNumber ASC, title COLLATE NOCASE ASC")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 AND album = :key ORDER BY trackNumber ASC, title COLLATE NOCASE ASC")
     fun songsOfAlbum(key: String): Flow<List<SongEntity>>
 
-    @Query("SELECT * FROM songs WHERE genre = :key ORDER BY title COLLATE NOCASE ASC")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 AND genre = :key ORDER BY title COLLATE NOCASE ASC")
     fun songsOfGenre(key: String): Flow<List<SongEntity>>
 
-    @Query("SELECT * FROM songs WHERE relativePath = :key ORDER BY title COLLATE NOCASE ASC")
+    @Query("SELECT * FROM songs WHERE isHidden = 0 AND relativePath = :key ORDER BY title COLLATE NOCASE ASC")
     fun songsOfFolder(key: String): Flow<List<SongEntity>>
 }
 
@@ -129,10 +145,11 @@ interface PlaylistDao {
     @Query(
         """
         SELECT p.id AS id, p.name AS name, p.createdAt AS createdAt,
-               COUNT(ps.songId) AS songCount
+               (SELECT COUNT(*)
+                FROM playlist_songs ps
+                INNER JOIN songs s ON s.id = ps.songId
+                WHERE ps.playlistId = p.id AND s.isHidden = 0) AS songCount
         FROM playlists p
-        LEFT JOIN playlist_songs ps ON ps.playlistId = p.id
-        GROUP BY p.id
         ORDER BY p.createdAt DESC
         """,
     )
@@ -142,7 +159,7 @@ interface PlaylistDao {
         """
         SELECT s.* FROM songs s
         INNER JOIN playlist_songs ps ON ps.songId = s.id
-        WHERE ps.playlistId = :playlistId
+        WHERE ps.playlistId = :playlistId AND s.isHidden = 0
         ORDER BY ps.position ASC
         """,
     )
@@ -183,6 +200,9 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND songId = :songId")
     suspend fun removeSong(playlistId: Long, songId: Long)
+
+    @Query("DELETE FROM playlist_songs WHERE songId IN (:songIds)")
+    suspend fun removeSongsFromAllPlaylists(songIds: List<Long>)
 
     @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId")
     suspend fun clearSongs(playlistId: Long)
@@ -231,6 +251,9 @@ interface PlayEventDao {
 
     @Query("SELECT * FROM play_events ORDER BY timestamp DESC")
     suspend fun all(): List<PlayEventEntity>
+
+    @Query("DELETE FROM play_events WHERE songId IN (:songIds)")
+    suspend fun deleteBySongIds(songIds: List<Long>)
 }
 
 @Dao
@@ -246,4 +269,7 @@ interface AudioFeatureDao {
 
     @Query("SELECT * FROM audio_features")
     fun observeAll(): Flow<List<AudioFeatureEntity>>
+
+    @Query("DELETE FROM audio_features WHERE songId IN (:songIds)")
+    suspend fun deleteBySongIds(songIds: List<Long>)
 }

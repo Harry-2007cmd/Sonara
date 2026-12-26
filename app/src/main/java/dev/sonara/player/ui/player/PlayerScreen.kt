@@ -3,6 +3,7 @@ package dev.sonara.player.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,8 +26,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -36,6 +39,8 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -64,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.sonara.player.data.model.PlayerUiState
+import dev.sonara.player.data.model.Song
 import dev.sonara.player.ui.components.ArtworkImage
 import dev.sonara.player.ui.components.SongArtwork
 import dev.sonara.player.ui.components.formatDuration
@@ -80,6 +86,8 @@ fun PlayerScreen(
     onCycleRepeat: () -> Unit,
     onMoveQueueItem: (Int, Int) -> Unit,
     onRemoveFromQueue: (Int) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
 ) {
     val song = state.currentSong
     val colors = MaterialTheme.colorScheme
@@ -261,6 +269,8 @@ fun PlayerScreen(
             onDismiss = { showQueue = false },
             onMove = onMoveQueueItem,
             onRemove = onRemoveFromQueue,
+            onHideSongs = onHideSongs,
+            onDeleteSongs = onDeleteSongs,
         )
     }
 }
@@ -272,6 +282,8 @@ private fun QueueSheet(
     onDismiss: () -> Unit,
     onMove: (Int, Int) -> Unit,
     onRemove: (Int) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -322,14 +334,43 @@ private fun QueueSheet(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                IconButton(onClick = { onMove(index, index - 1) }, enabled = index > 0) {
+                                IconButton(
+                                    onClick = { onMove(index, index - 1) },
+                                    enabled = index > 0,
+                                    modifier = Modifier.size(36.dp),
+                                ) {
                                     Icon(Icons.Default.ArrowUpward, contentDescription = "Move up")
                                 }
-                                IconButton(onClick = { onMove(index, index + 1) }, enabled = index < state.queue.lastIndex) {
+                                IconButton(
+                                    onClick = { onMove(index, index + 1) },
+                                    enabled = index < state.queue.lastIndex,
+                                    modifier = Modifier.size(36.dp),
+                                ) {
                                     Icon(Icons.Default.ArrowDownward, contentDescription = "Move down")
                                 }
-                                IconButton(onClick = { onRemove(index) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove")
+                                IconButton(
+                                    onClick = { onRemove(index) },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Remove from queue")
+                                }
+                                var menuOpen by remember { mutableStateOf(false) }
+                                Box {
+                                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "Song actions")
+                                    }
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text("Hide from library") },
+                                            onClick = { menuOpen = false; onHideSongs(listOf(song)) },
+                                            leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null) },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Delete permanently") },
+                                            onClick = { menuOpen = false; onDeleteSongs(listOf(song)) },
+                                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                                        )
+                                    }
                                 }
                             }
                         }

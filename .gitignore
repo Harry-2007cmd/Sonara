@@ -1,11 +1,94 @@
+# ---------------------------------------------------------------------------
+# Local Android / IDE configuration
+# ---------------------------------------------------------------------------
+local.properties
 *.iml
 .gradle/
-/local.properties
-/.idea/
+.kotlin/
+.idea/
+.vscode/
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/
+build/
 app/build/
+
+# ---------------------------------------------------------------------------
+# Signing keys, keystores, certificates, and private keys
+# ---------------------------------------------------------------------------
+*.jks
+*.keystore
+*.bks
+*.jceks
+*.p12
+*.pfx
+*.p8
+*.pem
+*.key
+*.der
+*.crt
+*.cer
+*.mobileprovision
+*.ppk
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+keystore.properties
+keystores.properties
+signing.properties
+signingConfig.properties
+release.properties
+keystore/
+keystores/
+signing/
+
+# ---------------------------------------------------------------------------
+# Environment and secret property files
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.env
+secret.properties
+secrets.properties
+secrets.json
+secrets.yaml
+secrets.yml
+api-keys.properties
+apikeys.properties
+api_keys.xml
+secrets.xml
+google_maps_api.xml
+sentry.properties
+bugsnag.properties
+.netrc
+.pypirc
+.npmrc
+
+# ---------------------------------------------------------------------------
+# Google / Firebase / OAuth credentials
+# ---------------------------------------------------------------------------
+google-services.json
+GoogleService-Info.plist
+serviceAccountKey.json
+serviceAccount*.json
+service-account*.json
+firebase-adminsdk*.json
+client_secret*.json
+credentials.json
+
+# ---------------------------------------------------------------------------
+# Logs, heap dumps, and packaged binaries (may contain user data or keys)
+# ---------------------------------------------------------------------------
+*.log
+logs/
+*.hprof
+*.apk
+*.aab
+*.apks
+*.dex
