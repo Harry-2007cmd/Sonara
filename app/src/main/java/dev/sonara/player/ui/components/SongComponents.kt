@@ -23,9 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -82,7 +82,6 @@ fun SongRow(
     onAddToQueue: () -> Unit,
     onAddToPlaylist: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
-    onRemoveFromQueue: (() -> Unit)? = null,
     onHide: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
@@ -142,13 +141,6 @@ fun SongRow(
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
                     )
                 }
-                if (onRemoveFromQueue != null) {
-                    DropdownMenuItem(
-                        text = { Text("Remove from queue") },
-                        onClick = { menuOpen = false; onRemoveFromQueue() },
-                        leadingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
-                    )
-                }
                 if (onRemoveFromPlaylist != null) {
                     DropdownMenuItem(
                         text = { Text("Remove from playlist") },
@@ -160,7 +152,7 @@ fun SongRow(
                     DropdownMenuItem(
                         text = { Text("Hide from library") },
                         onClick = { menuOpen = false; onHide() },
-                        leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null) },
+                        leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null) },
                     )
                 }
                 if (onDelete != null) {
@@ -245,15 +237,27 @@ fun PaperCard(
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        shape = shape,
-        colors = colors,
-        elevation = elevation,
-        border = border,
-        content = content,
-    )
+    // The clickable Card overload does not accept a null onClick, so both forms are needed.
+    if (onClick != null) {
+        Card(
+            onClick = onClick,
+            modifier = modifier,
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            border = border,
+            content = content,
+        )
+    } else {
+        Card(
+            modifier = modifier,
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            border = border,
+            content = content,
+        )
+    }
 }
 
 @Composable

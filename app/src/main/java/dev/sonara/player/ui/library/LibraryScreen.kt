@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -319,7 +320,7 @@ private fun SelectionBar(
                 SelectionAction(Icons.Default.PlayArrow, "Play next", count > 0, onPlayNext)
                 SelectionAction(Icons.AutoMirrored.Filled.QueueMusic, "Add to queue", count > 0, onAddToQueue)
                 SelectionAction(Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist", count > 0, onAddToPlaylist)
-                SelectionAction(Icons.Default.ClearAll, "Hide", count > 0, onHide)
+                SelectionAction(Icons.Default.VisibilityOff, "Hide", count > 0, onHide)
                 SelectionAction(Icons.Default.Delete, "Delete", count > 0, onDelete)
             }
         }

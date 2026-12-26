@@ -68,7 +68,7 @@ $env:ANDROID_HOME = "C:\Users\LENOVO\AppData\Local\Android\Sdk"
 3. Trigger a rescan from Settings when you add or remove files.
 4. Browse and play from **Home** or **Library** (Songs / Artists / Albums / Genres / Folders), or use search.
 5. Use the mini/full player for playback controls; manage the queue (reorder/remove), create playlists, and control playback from the system notification/background session. Playback continues in the background and with the screen off, and stops when the app is removed from Recent apps.
-6. Use the song overflow menu (or multi-select in Library) to remove a song from the queue or a playlist, **Hide from library** (kept out of library, playlists, queue, and future rescans; restore from Settings -> Hidden songs), or **Delete permanently** (deletes the audio file from the device and cleans up library/playlist/feature references).
+6. Use the song overflow menu (or multi-select in Library) to remove a song from the queue or a playlist, **Hide from library** (kept out of library, playlists, queue, and future rescans; restore from Settings -> Hidden songs, which also brings it back to its playlists), or **Delete permanently** (deletes the audio file from the device and cleans up library/playlist/feature references).
 7. In **Settings -> On-device intelligence**, enable AI recommendations and rebuild style tags. Home then shows local recommendations, style chips, and Next up suggestions.
 
 ## Permissions
@@ -142,7 +142,7 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 ## Testing
 
 ```powershell
-.\gradlew.bat test                    # 17 JVM unit tests
+.\gradlew.bat test                    # 18 JVM unit tests
 .\gradlew.bat :app:testDebugUnitTest  # debug variant only
 .\gradlew.bat connectedAndroidTest    # 1 instrumented test (device/emulator required)
 ```
@@ -152,7 +152,7 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 | File | Tests | Covers |
 | --- | --- | --- |
 | `util/FingerprintTest.kt` | 4 | SHA-256 fingerprint determinism, sensitivity to URI/size/name, lowercase hex ≤ 40 chars, blank display name |
-| `util/QueueOpsTest.kt` | 7 | `insertAt`, `remove`, `removeByIds`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation |
+| `util/QueueOpsTest.kt` | 8 | `insertAt`, `remove`, `removeByIds`, `notIn`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation |
 | `data/classifier/StyleClassifierTest.kt` | 3 | Tagged genre confidence, folder-token style inference, deterministic 64-byte embedding |
 | `data/recommendation/OnDeviceRecommenderTest.kt` | 3 | Similar-style ranking after a completed play, AI disabled ignoring history, diverse cold-start selection |
 

@@ -24,9 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -363,7 +363,7 @@ private fun QueueSheet(
                                         DropdownMenuItem(
                                             text = { Text("Hide from library") },
                                             onClick = { menuOpen = false; onHideSongs(listOf(song)) },
-                                            leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null) },
+                                            leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null) },
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Delete permanently") },

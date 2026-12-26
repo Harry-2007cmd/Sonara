@@ -89,6 +89,8 @@ data class IndexResult(
 )
 
 data class DeleteSongsResult(
-    val deleted: Int = 0,
+    val deletedIds: List<Long> = emptyList(),
     val failed: Int = 0,
-)
+) {
+    val deleted: Int get() = deletedIds.size
+}
