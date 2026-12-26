@@ -51,6 +51,15 @@ signing/
 # Signed release APKs
 app-release.apk
 
+
+# Signing keys
+*.jks
+*.keystore
+
+# Release signatures and APKs
+*.idsig
+Releases/*.apk
+
 # ---------------------------------------------------------------------------
 # Environment and secret property files
 # ---------------------------------------------------------------------------
