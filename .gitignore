@@ -44,6 +44,12 @@ release.properties
 keystore/
 keystores/
 signing/
+# Android signing keys
+*.jks
+*.keystore
+
+# Signed release APKs
+app-release.apk
 
 # ---------------------------------------------------------------------------
 # Environment and secret property files
