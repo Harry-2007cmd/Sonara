@@ -19,6 +19,7 @@ interface PlayerController {
     fun addToQueue(songs: List<Song>)
     fun playNext(songs: List<Song>)
     fun removeFromQueue(index: Int)
+    fun removeSongsByIds(songIds: Set<Long>)
     fun moveQueueItem(fromIndex: Int, toIndex: Int)
     fun clearQueue()
 

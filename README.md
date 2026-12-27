@@ -2,6 +2,16 @@
 
 Sonara is an offline-first, private Android music player for locally downloaded music. It imports a user-selected folder via the Storage Access Framework, indexes audio files in place (without copying), and provides full background playback with a Media3-backed media session, queue management, playlists, and local library browsing. No backend, no accounts, and no internet connection are required.
 
+## Features
+
+- **Library:** folder import without copying files, rescan, browsing by songs, artists, albums, genres and styles, or folders, search, sorting (title, artist, recently added), multi-select, song tags and album art.
+- **Playback:** play/pause, next/previous, seek, shuffle or repeat, mini player, full Now Playing screen, background playback with notification and lock screen controls, pause on headphone unplug.
+- **Queue:** play next, add to queue, reorder, remove, restored after restart. Each song appears once.
+- **Playlists:** create, rename, delete, add and remove songs, save the queue as a playlist.
+- **Song management:** hide and restore songs, or delete files permanently.
+- **Recommendations (on device):** Home suggestions from listening history, style chips, Next up, and style tagging for songs without a genre.
+- **Look and privacy:** warm light theme with optional dynamic colour; works offline with no account or server.
+
 ## Status
 
 - **Phase 1 (Playable MVP): implemented.** Folder import (SAF), incremental scanning, local library (songs/artists/albums/genres/folders), search/sort, background playback with notification controls, queue reorder/persistence, and playlists.
@@ -35,7 +45,7 @@ See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the
 | DI | Hilt (+ AndroidX Hilt) | 2.61 / 1.4.0 |
 | Background work | WorkManager | 2.12.0 |
 | Preferences | DataStore (Preferences) | 1.3.0 |
-| Images | Coil Compose + Palette | 2.7.0 / 1.0.0 |
+| Images | Coil Compose | 2.7.0 |
 | On-device intelligence | Local style classifier + embedding re-ranker | built-in |
 | Coroutines | kotlinx-coroutines | 1.10.2 |
 | Min / Target / Compile SDK | Android API | 26 / 37 / 37.2 |
@@ -64,11 +74,15 @@ $env:ANDROID_HOME = "C:\Users\LENOVO\AppData\Local\Android\Sdk"
 ## How to use
 
 1. Launch Sonara and grant the requested permissions.
-2. Go to **Settings -> Import music folder** and pick a folder via the system folder picker (SAF). The URI permission is persisted so the folder can be rescanned.
+2. Go to **Settings -> Import music folder** and pick a folder via the system folder picker (SAF). Read and write URI permissions are persisted so the folder can be rescanned and songs can be permanently deleted.
 3. Trigger a rescan from Settings when you add or remove files.
 4. Browse and play from **Home** or **Library** (Songs / Artists / Albums / Genres / Folders), or use search.
 5. Use the mini/full player for playback controls; manage the queue (reorder/remove), create playlists, and control playback from the system notification/background session. Playback continues in the background and with the screen off, and stops when the app is removed from Recent apps.
-6. In **Settings -> On-device intelligence**, enable AI recommendations and rebuild style tags. Home then shows local recommendations, style chips, and Next up suggestions.
+   - **Repeat** cycles Off → Repeat all → Repeat one (icon with a "1").
+   - **Shuffle** and **Repeat** are exclusive: turning one on turns the other off.
+   - **Play next** moves a song that is already queued; **Add to queue** skips it.
+6. Use the song overflow menu (or multi-select in Library) to remove a song from the queue or a playlist, **Hide from library** (kept out of library, playlists, queue, and future rescans; restore from Settings -> Hidden songs, which also brings it back to its playlists), or **Delete permanently** (deletes the audio file from the device and cleans up library/playlist/feature references). If the file cannot be deleted, the song stays in the library.
+7. In **Settings -> On-device intelligence**, enable AI recommendations and rebuild style tags. Home then shows local recommendations, style chips, and Next up suggestions.
 
 ## Permissions
 
@@ -109,40 +123,39 @@ app/src/main/java/dev/sonara/player/
 └── util/                               # Pure helpers (Fingerprint, QueueOps)
 ```
 
-**Data model (summary):** `Song` (document URI, metadata, duration/size, fingerprint, availability), normalized `Artist`/`Album`/`Genre` groupings, `Playlist` + `PlaylistSong` (ordered), `QueueState` (queue, index, shuffle/repeat, position), DataStore for imported tree URIs and preferences, plus `PlayEvent` and `AudioFeature` entities for on-device recommendations.
+**Data model (summary):** `Song` (document URI, metadata, duration/size, fingerprint, availability, hidden flag), normalized `Artist`/`Album`/`Genre` groupings, `Playlist` + `PlaylistSong` (ordered), `QueueState` (queue, index, shuffle/repeat, position), DataStore for imported tree URIs and preferences, plus `PlayEvent` and `AudioFeature` entities for on-device recommendations. Hidden songs remain in `songs` with `isHidden = 1` so rescans ignore them, and they are omitted from library/search/group/playlist/queue queries.
 
 ### Playback lifecycle
 
 `PlaybackService` is a Media3 `MediaSessionService` foreground service (`foregroundServiceType="mediaPlayback"`) that owns a single `ExoPlayer` with `USAGE_MEDIA` / `AUDIO_CONTENT_TYPE_MUSIC` and audio-becoming-noisy handling. `SonaraViewModel` connects to it through a singleton `SonaraPlayerController` holding a `MediaController`.
 
-Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio playing when a session is active and the task is removed — which on OEM skins such as Xiaomi/HyperOS leaves the service and notification alive after swiping the app away from Recent apps. `PlaybackService` overrides `onTaskRemoved()` to:
+Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio playing when a session is active and the task is removed — which on OEM skins such as Xiaomi/HyperOS leaves the service and notification alive after swiping the app away from Recent apps. `PlaybackService` overrides `onTaskRemoved()` (without calling `super`, as Media3 documents for this case) to:
 
-1. Flush the current queue snapshot (song IDs, index, shuffle/repeat, position) to Room and disconnect the in-app `MediaController` (`PlayerController.onAppTaskRemoved()`).
-2. Pause the player, remove the foreground notification (`stopForeground(STOP_FOREGROUND_REMOVE)`).
-3. Release the `MediaSession` and `ExoPlayer`, and call `stopSelf()`.
+1. Flush the current queue snapshot (song IDs, index, shuffle/repeat, position) to Room, stop and clear the in-app `MediaController`, and release its binding (`PlayerController.onAppTaskRemoved()`).
+2. Pause, release the `MediaSession` (which cancels the media notification and lock-screen controls) and `ExoPlayer`, call `stopForeground(STOP_FOREGROUND_REMOVE)`/cancel the Media3 notification id, and `stopSelf()`.
 
-`MediaController.Listener.onDisconnected()` resets the singleton controller so reopening Sonara reconnects, restores the queue at the saved position, and stays paused. Pressing Home or turning the screen off does **not** invoke `onTaskRemoved()`, so background playback continues. Force stop and process kills stop audio at the OS level.
+`MainActivity.onDestroy()` also runs the same stop when the activity is truly finishing (`isFinishing && !isChangingConfigurations`), then calls `stopService(PlaybackService)`. This is a backup for OEM skins that skip `Service.onTaskRemoved()` on a Recent-apps swipe. Releasing the controller first ensures no bound client keeps the service alive. `MediaController.Listener.onDisconnected()` resets the singleton controller so reopening Sonara reconnects, restores the queue at the saved position, and stays paused. Pressing Home, turning the screen off, or a configuration change does **not** finish the activity and does **not** stop playback, so background playback continues. Force stop and process kills stop audio at the OS level.
 
 ### Caching and persistence
 
 | Layer | Mechanism | Details |
 | --- | --- | --- |
 | Album art (disk) | `ArtCache` | Extracted embedded artwork is written to `filesDir/art/<fingerprint>.jpg` (path stored on `SongEntity.artPath`); skips rewriting if size matches, rejects path-separator characters, `clear()` deletes all `.jpg` entries. |
-| Library / queue / features (disk) | Room (`sonara.db`, v1) | 7 entities with indices on `fingerprint` (unique), `artist`, `album`, playlist position; `Flow`-based DAOs; batched upserts (100–200 rows); `queue_meta` seeded on create. |
+| Library / queue / features (disk) | Room (`sonara.db`, v2) | 7 entities with indices on `fingerprint` (unique), `artist`, `album`, playlist position; `Flow`-based DAOs; batched upserts (100–200 rows); `queue_meta` seeded on create; migration 1→2 adds `songs.isHidden`. |
 | Settings & learned weights (disk) | DataStore Preferences (`sonara_prefs`) | SAF tree URIs, dynamic color, AI toggle, serialized re-ranking weights; updates batched via `adjustWeights`. |
 | Audio bytes | **None** | No `CacheDataSource` / `SimpleCache` for ExoPlayer; audio streams directly from SAF document URIs and library files are never copied. |
 | Images (memory/disk) | Coil Compose defaults | Not customized in code; Coil's default memory/disk caches handle decoded artwork from `artPath`. |
 | Network / HTTP | **None** | Offline-only app; no OkHttp, no HTTP cache, no network calls. |
-| Indexing (in-memory) | `HashSet` of fingerprints | `FolderIndexer` loads known fingerprints once per scan, tracks `seen` fingerprints, and marks absent files unavailable after a scan. |
+| Indexing (in-memory) | `HashSet` of fingerprints | `FolderIndexer` loads known fingerprints once per scan, and marks the files it sees as available again. A file is marked unavailable when playback of it fails. |
 | Recommendations (in-memory) | `Map` lookups + deterministic embeddings | 64-byte hashes from `StyleClassifier` (FNV-1a style hashing), cached in `audio_features`, combined with last 200 `PlayEvent` rows and DataStore weights on `Dispatchers.Default`; `distinctUntilChanged()` suppresses identical results. |
 | UI state | `StateFlow` + `WhileSubscribed(5_000)` | ViewModels keep flows active for 5 s after the last subscriber; `publish()` avoids re-emitting equal `PlayerUiState`; 500 ms position ticker only while playing; 300 ms debounce on queue writes. |
 
-Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, Coil `ImageLoader`/`DiskCache` tuning, ExoPlayer `SimpleCache`/`DownloadManager`, OkHttp/HTTP caching, Room FTS or migrations, WorkManager `Constraints` or periodic work. `WorkManager` uses unique-name work with `ExistingWorkPolicy.KEEP` to deduplicate index/style scans.
+Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, Coil `ImageLoader`/`DiskCache` tuning, ExoPlayer `SimpleCache`/`DownloadManager`, OkHttp/HTTP caching, Room FTS, WorkManager `Constraints` or periodic work. `WorkManager` uses unique-name work with `ExistingWorkPolicy.KEEP` to deduplicate index/style scans.
 
 ## Testing
 
 ```powershell
-.\gradlew.bat test                    # 16 JVM unit tests
+.\gradlew.bat test                    # 18 JVM unit tests
 .\gradlew.bat :app:testDebugUnitTest  # debug variant only
 .\gradlew.bat connectedAndroidTest    # 1 instrumented test (device/emulator required)
 ```
@@ -152,7 +165,7 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 | File | Tests | Covers |
 | --- | --- | --- |
 | `util/FingerprintTest.kt` | 4 | SHA-256 fingerprint determinism, sensitivity to URI/size/name, lowercase hex ≤ 40 chars, blank display name |
-| `util/QueueOpsTest.kt` | 6 | `insertAt`, `remove`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation |
+| `util/QueueOpsTest.kt` | 8 | `insertAt`, `remove`, `removeByIds`, `notIn`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation |
 | `data/classifier/StyleClassifierTest.kt` | 3 | Tagged genre confidence, folder-token style inference, deterministic 64-byte embedding |
 | `data/recommendation/OnDeviceRecommenderTest.kt` | 3 | Similar-style ranking after a completed play, AI disabled ignoring history, diverse cold-start selection |
 
@@ -166,7 +179,7 @@ There are no `TODO`/`FIXME` markers in `app/src`. Instrumented tests require a c
 
 ## Known limitations
 
-- The imported folder must remain available; if it is moved/deleted or permission is revoked, re-import/relocate the folder.
+- The imported folder must remain available; if it is moved/deleted or permission is revoked, re-import/relocate the folder. Permanent delete requires write access to the SAF folder; folders imported by older builds with read-only permission must be re-imported once before deleting files.
 - No tag editing, lyrics, equalizer, Android Auto, streaming, or accounts.
 - The on-device classifier and ranker use deterministic local embeddings rather than a bundled pretrained TFLite artifact; no model download or network access is required.
 - Unsupported or corrupt files are indexed but marked unavailable and should not crash the queue.

@@ -75,6 +75,8 @@ fun PlaylistsScreen(
     onPlayNext: (List<Song>) -> Unit,
     onAddToQueue: (List<Song>) -> Unit,
     onAddToPlaylist: (Long, List<Long>) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
     viewModel: PlaylistsViewModel = hiltViewModel(),
 ) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -93,6 +95,8 @@ fun PlaylistsScreen(
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
             onRemoveSong = { songId -> viewModel.removeSong(selected.id, songId) },
+            onHideSongs = onHideSongs,
+            onDeleteSongs = onDeleteSongs,
             viewModel = viewModel,
         )
         return
@@ -322,6 +326,8 @@ private fun PlaylistDetailScreen(
     onPlayNext: (List<Song>) -> Unit,
     onAddToQueue: (List<Song>) -> Unit,
     onRemoveSong: (Long) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
     viewModel: PlaylistsViewModel,
 ) {
     val songsFlow = remember(playlist.id) { viewModel.playlistSongs(playlist.id) }
@@ -378,7 +384,10 @@ private fun PlaylistDetailScreen(
                             onClick = { onPlaySong(songs, index) },
                             onPlayNext = { onPlayNext(listOf(song)) },
                             onAddToQueue = { onAddToQueue(listOf(song)) },
-                            onAddToPlaylist = {},
+                            onAddToPlaylist = null,
+                            onRemoveFromPlaylist = { onRemoveSong(song.id) },
+                            onHide = { onHideSongs(listOf(song)) },
+                            onDelete = { onDeleteSongs(listOf(song)) },
                         )
                         IconButton(onClick = { onRemoveSong(song.id) }) {
                             Icon(

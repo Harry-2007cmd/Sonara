@@ -41,6 +41,8 @@ fun SearchScreen(
     onPlayNext: (List<Song>) -> Unit,
     onAddToQueue: (List<Song>) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
+    onHideSongs: (List<Song>) -> Unit,
+    onDeleteSongs: (List<Song>) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -101,6 +103,8 @@ fun SearchScreen(
                         onPlayNext = { onPlayNext(listOf(song)) },
                         onAddToQueue = { onAddToQueue(listOf(song)) },
                         onAddToPlaylist = { onAddToPlaylist(song) },
+                        onHide = { onHideSongs(listOf(song)) },
+                        onDelete = { onDeleteSongs(listOf(song)) },
                     )
                 }
                 item { Spacer(Modifier.height(16.dp)) }

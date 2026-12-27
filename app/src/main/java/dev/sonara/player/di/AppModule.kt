@@ -36,6 +36,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): SonaraDatabase =
         Room.databaseBuilder(context, SonaraDatabase::class.java, "sonara.db")
+            .addMigrations(SonaraDatabase.MIGRATION_1_2)
             .addCallback(SonaraDatabase.SeedCallback)
             .build()
 

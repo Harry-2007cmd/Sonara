@@ -141,13 +141,24 @@ class SonaraPlayerController @Inject constructor(
     }
 
     override fun onAppTaskRemoved() {
-        controller?.let { persistQueue(it, immediate = true) }
+        val mc = controller
+        if (mc != null) {
+            // Save first while the queue/index/position are still intact.
+            persistQueue(mc, immediate = true)
+            // Stop the session player right away. This also makes the task-removal stop work even
+            // if the service's onTaskRemoved callback is not delivered by an OEM skin; the service
+            // cleanup releases the session and notification.
+            mc.removeListener(playerListener)
+            mc.pause()
+            mc.stop()
+            mc.clearMediaItems()
+        }
         disconnect()
     }
 
     override fun playSongs(songs: List<Song>, startIndex: Int) {
         val mc = controller ?: return
-        val playable = songs.filter { it.isPlayable }
+        val playable = songs.filter { it.isPlayable && !it.isHidden }
         if (playable.isEmpty()) return
         val index = startIndex.coerceIn(0, playable.lastIndex)
         queueSongs = playable
@@ -160,10 +171,11 @@ class SonaraPlayerController @Inject constructor(
 
     override fun shufflePlay(songs: List<Song>) {
         val mc = controller ?: return
-        val playable = songs.filter { it.isPlayable }
+        val playable = songs.filter { it.isPlayable && !it.isHidden }
         if (playable.isEmpty()) return
         queueSongs = playable
         mc.setMediaItems(playable.map(::toMediaItem), 0, 0L)
+        mc.repeatMode = Player.REPEAT_MODE_OFF
         mc.shuffleModeEnabled = true
         mc.prepare()
         mc.play()
@@ -173,21 +185,28 @@ class SonaraPlayerController @Inject constructor(
 
     override fun addToQueue(songs: List<Song>) {
         val mc = controller ?: return
-        val playable = songs.filter { it.isPlayable }
-        if (playable.isEmpty()) return
-        mc.addMediaItems(playable.map(::toMediaItem))
-        queueSongs = QueueOps.ensureUniqueById(queueSongs + playable) { it.id }
+        val playable = songs.filter { it.isPlayable && !it.isHidden }
+        // The queue holds each song once; adding a duplicate to the player would desync it.
+        val added = QueueOps.notIn(queueSongs, playable) { it.id }
+        if (added.isEmpty()) return
+        queueSongs = queueSongs + added
+        mc.addMediaItems(added.map(::toMediaItem))
         publish(mc)
         persistQueue(mc)
     }
 
     override fun playNext(songs: List<Song>) {
         val mc = controller ?: return
-        val playable = songs.filter { it.isPlayable }
+        val playable = songs.filter { it.isPlayable && !it.isHidden }
         if (playable.isEmpty()) return
+        // Songs already queued are moved up; the one that is playing stays where it is.
+        val currentId = queueSongs.getOrNull(mc.currentMediaItemIndex)?.id
+        val next = playable.distinctBy { it.id }.filter { it.id != currentId }
+        if (next.isEmpty()) return
+        removeFromPlayer(mc, next.map { it.id }.toSet())
         val insertAt = (mc.currentMediaItemIndex + 1).coerceAtMost(mc.mediaItemCount)
-        mc.addMediaItems(insertAt, playable.map(::toMediaItem))
-        queueSongs = QueueOps.ensureUniqueById(QueueOps.insertAt(queueSongs, insertAt, playable)) { it.id }
+        queueSongs = QueueOps.insertAt(queueSongs, insertAt, next)
+        mc.addMediaItems(insertAt, next.map(::toMediaItem))
         publish(mc)
         persistQueue(mc)
     }
@@ -195,10 +214,31 @@ class SonaraPlayerController @Inject constructor(
     override fun removeFromQueue(index: Int) {
         val mc = controller ?: return
         if (index !in 0 until mc.mediaItemCount) return
-        mc.removeMediaItem(index)
         queueSongs = QueueOps.remove(queueSongs, index)
+        mc.removeMediaItem(index)
         publish(mc)
         persistQueue(mc)
+    }
+
+    override fun removeSongsByIds(songIds: Set<Long>) {
+        if (songIds.isEmpty()) return
+        val mc = controller ?: return
+        if (!removeFromPlayer(mc, songIds)) return
+        publish(mc)
+        persistQueue(mc)
+    }
+
+    private fun removeFromPlayer(mc: MediaController, songIds: Set<Long>): Boolean {
+        val updated = QueueOps.removeByIds(queueSongs, songIds) { it.id }
+        var changed = updated !== queueSongs
+        queueSongs = updated
+        for (index in mc.mediaItemCount - 1 downTo 0) {
+            if (mc.getMediaItemAt(index).mediaId.toLongOrNull() in songIds) {
+                mc.removeMediaItem(index)
+                changed = true
+            }
+        }
+        return changed
     }
 
     override fun moveQueueItem(fromIndex: Int, toIndex: Int) {
@@ -257,16 +297,22 @@ class SonaraPlayerController @Inject constructor(
     }
 
     override fun setShuffle(enabled: Boolean) {
-        controller?.let { mc -> mc.shuffleModeEnabled = enabled }
+        // Shuffle and repeat are exclusive: turning one on turns the other off.
+        controller?.let { mc ->
+            if (enabled) mc.repeatMode = Player.REPEAT_MODE_OFF
+            mc.shuffleModeEnabled = enabled
+        }
     }
 
     override fun cycleRepeatMode() {
         controller?.let { mc ->
-            mc.repeatMode = when (mc.repeatMode) {
+            val next = when (mc.repeatMode) {
                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
                 Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
                 else -> Player.REPEAT_MODE_OFF
             }
+            if (next != Player.REPEAT_MODE_OFF) mc.shuffleModeEnabled = false
+            mc.repeatMode = next
         }
     }
 
@@ -275,8 +321,8 @@ class SonaraPlayerController @Inject constructor(
         val index = mc.currentMediaItemIndex
         val song = queueSongs.getOrNull(index) ?: return
         scope.launch { repository.markMissing(listOf(song.id)) }
-        mc.removeMediaItem(index)
         queueSongs = QueueOps.remove(queueSongs, index)
+        mc.removeMediaItem(index)
         publish(mc)
         persistQueue(mc)
         _state.update { it.copy(error = "This file is unavailable. Re-import the folder to relocate it.") }
@@ -289,13 +335,18 @@ class SonaraPlayerController @Inject constructor(
                 mc.getMediaItemAt(index).mediaId.toLongOrNull()
             }
         }
-        val songs = repository.getSongs(ids).filter { it.isPlayable }
+        val songs = repository.getSongs(ids).filter { it.isPlayable && !it.isHidden }
         queueSongs = songs
         if (songs.isNotEmpty() && mc.mediaItemCount == 0) {
-            val index = snapshot.currentIndex.coerceIn(0, songs.lastIndex)
-            mc.setMediaItems(songs.map(::toMediaItem), index, snapshot.positionMs)
+            // Find the saved song again: songs hidden or missing since then shift the indexes.
+            val currentId = ids.getOrNull(snapshot.currentIndex)
+            val found = songs.indexOfFirst { it.id == currentId }
+            val index = found.coerceAtLeast(0)
+            val position = if (found >= 0) snapshot.positionMs else 0L
+            mc.setMediaItems(songs.map(::toMediaItem), index, position)
             mc.shuffleModeEnabled = snapshot.shuffle
-            mc.repeatMode = snapshot.repeatMode
+            // A queue saved by an older version may have both on; shuffle wins.
+            mc.repeatMode = if (snapshot.shuffle) Player.REPEAT_MODE_OFF else snapshot.repeatMode
             mc.prepare()
         }
         publish(mc)
