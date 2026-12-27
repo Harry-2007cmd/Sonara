@@ -44,7 +44,6 @@ release.properties
 keystore/
 keystores/
 signing/
-
 # ---------------------------------------------------------------------------
 # Environment and secret property files
 # ---------------------------------------------------------------------------
@@ -91,4 +90,5 @@ logs/
 *.apk
 *.aab
 *.apks
+*.idsig
 *.dex

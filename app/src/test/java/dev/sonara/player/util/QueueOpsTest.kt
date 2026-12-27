@@ -99,4 +99,10 @@ class QueueOpsTest {
         val result = QueueOps.ensureUniqueById(unique) { it.id }
         assertEquals(unique, result)
     }
+
+    @Test
+    fun notIn_skipsQueuedAndRepeatedIds() {
+        val result = QueueOps.notIn(listOf(1L, 2L), listOf(2L, 3L, 3L, 4L)) { it }
+        assertEquals(listOf(3L, 4L), result)
+    }
 }

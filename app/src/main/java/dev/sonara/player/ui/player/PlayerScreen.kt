@@ -24,9 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
 import dev.sonara.player.data.model.PlayerUiState
 import dev.sonara.player.data.model.Song
 import dev.sonara.player.ui.components.ArtworkImage
@@ -224,10 +225,14 @@ fun PlayerScreen(
                     Icon(Icons.Default.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
                 }
                 IconButton(onClick = onCycleRepeat) {
-                    val icon = if (state.repeatMode == 2) Icons.Default.RepeatOne else Icons.Default.Repeat
+                    val icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
                     Icon(
                         icon,
-                        contentDescription = "Repeat mode",
+                        contentDescription = when (state.repeatMode) {
+                            Player.REPEAT_MODE_ONE -> "Repeat one"
+                            Player.REPEAT_MODE_ALL -> "Repeat all"
+                            else -> "Repeat off"
+                        },
                         tint = if (state.repeatMode != 0) colors.primary else colors.onSurfaceVariant,
                     )
                 }
@@ -363,7 +368,7 @@ private fun QueueSheet(
                                         DropdownMenuItem(
                                             text = { Text("Hide from library") },
                                             onClick = { menuOpen = false; onHideSongs(listOf(song)) },
-                                            leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null) },
+                                            leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null) },
                                         )
                                         DropdownMenuItem(
                                             text = { Text("Delete permanently") },

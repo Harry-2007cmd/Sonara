@@ -121,9 +121,10 @@ class SonaraViewModel @Inject constructor(
 
     fun deleteSongsPermanently(songs: List<Song>) {
         if (songs.isEmpty()) return
-        player.removeSongsByIds(songs.map { it.id }.toSet())
         viewModelScope.launch {
             val result = repository.deleteSongsPermanently(songs)
+            // Only drop songs from the queue once their files are really gone.
+            player.removeSongsByIds(result.deletedIds.toSet())
             _snackbarMessage.value = when {
                 result.failed == 0 && result.deleted > 0 ->
                     if (result.deleted == 1) "Song deleted permanently" else "${result.deleted} songs deleted permanently"

@@ -3,7 +3,6 @@ package dev.sonara.player.data.repository
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.sonara.player.data.db.AudioFeatureDao
 import dev.sonara.player.data.db.AudioFeatureEntity
@@ -80,7 +79,10 @@ class DefaultMusicRepository @Inject constructor(
     override suspend fun getSongs(ids: List<Long>): List<Song> {
         if (ids.isEmpty()) return emptyList()
         // Respect SQLite's bound-parameter limit for large libraries.
-        return ids.distinct().chunked(500).flatMap { chunk -> songDao.byIds(chunk) }.map(SongEntity::toModel)
+        // SQL "IN" does not keep the requested order, so restore it (the queue depends on it).
+        val unique = ids.distinct()
+        val byId = unique.chunked(500).flatMap { chunk -> songDao.byIds(chunk) }.associateBy { it.id }
+        return unique.mapNotNull { byId[it]?.toModel() }
     }
 
     override suspend fun allPlayableSongs(): List<Song> = songDao.allPlayable().map(SongEntity::toModel)
@@ -110,10 +112,8 @@ class DefaultMusicRepository @Inject constructor(
     override suspend fun hideSongs(songIds: List<Long>) {
         val ids = songIds.distinct()
         if (ids.isEmpty()) return
-        ids.chunked(500).forEach { chunk ->
-            songDao.setHidden(chunk, hidden = true)
-            playlistDao.removeSongsFromAllPlaylists(chunk)
-        }
+        // Playlist rows stay: queries skip hidden songs, and unhiding brings them back.
+        ids.chunked(500).forEach { chunk -> songDao.setHidden(chunk, hidden = true) }
     }
 
     override suspend fun unhideSongs(songIds: List<Long>) {
@@ -125,46 +125,26 @@ class DefaultMusicRepository @Inject constructor(
     override suspend fun deleteSongsPermanently(songs: List<Song>): DeleteSongsResult =
         withContext(Dispatchers.IO) {
             if (songs.isEmpty()) return@withContext DeleteSongsResult()
-            var deleted = 0
-            var failed = 0
-            val deletedIds = ArrayList<Long>(songs.size)
-            for (song in songs) {
-                if (deleteAudioFile(song.uri)) {
-                    deletedIds += song.id
-                    deleted++
-                } else {
-                    failed++
-                }
+            val deletedIds = songs.filter { deleteAudioFile(it.uri) }.map { it.id }
+            deletedIds.chunked(500).forEach { chunk ->
+                playlistDao.removeSongsFromAllPlaylists(chunk)
+                audioFeatureDao.deleteBySongIds(chunk)
+                playEventDao.deleteBySongIds(chunk)
+                songDao.deleteByIds(chunk)
             }
-            if (deletedIds.isNotEmpty()) {
-                deletedIds.chunked(500).forEach { chunk ->
-                    playlistDao.removeSongsFromAllPlaylists(chunk)
-                    audioFeatureDao.deleteBySongIds(chunk)
-                    playEventDao.deleteBySongIds(chunk)
-                    songDao.deleteByIds(chunk)
-                }
-            }
-            DeleteSongsResult(deleted = deleted, failed = failed)
+            DeleteSongsResult(deletedIds = deletedIds, failed = songs.size - deletedIds.size)
         }
 
-    private fun deleteAudioFile(uriString: String): Boolean {
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return false
-        return try {
-            val document = DocumentFile.fromSingleUri(context, uri)
-            if (document == null || !document.exists()) return true
-            if (DocumentsContract.isDocumentUri(context, uri)) {
-                DocumentsContract.deleteDocument(context.contentResolver, uri) || document.delete()
-            } else {
-                document.delete()
-            }
-        } catch (e: FileNotFoundException) {
-            // The file is already gone; drop the stale library row as well.
-            true
-        } catch (e: SecurityException) {
-            false
-        } catch (t: Throwable) {
-            false
-        }
+    /**
+     * Returns true only if the file was deleted or the provider reports it as missing. Lost
+     * permission or any other error returns false, so the song stays in the library.
+     */
+    private fun deleteAudioFile(uriString: String): Boolean = try {
+        DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uriString))
+    } catch (e: FileNotFoundException) {
+        true
+    } catch (e: Exception) {
+        false
     }
 
     override fun observePlaylists(): Flow<List<PlaylistInfo>> =
