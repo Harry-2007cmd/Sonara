@@ -63,16 +63,6 @@ class AppPreferences @Inject constructor(
         context.sonaraDataStore.edit { p -> p[Keys.AI_ENABLED] = enabled }
     }
 
-    suspend fun setWeight(key: String, value: Float) {
-        context.sonaraDataStore.edit { p ->
-            val current = decodeWeights(p[Keys.RERANK_WEIGHTS]).toMutableMap()
-            current[key] = value.coerceIn(0f, 2f)
-            p[Keys.RERANK_WEIGHTS] = encodeWeights(current)
-        }
-    }
-
-    suspend fun adjustWeight(key: String, delta: Float) = adjustWeights(mapOf(key to delta))
-
     /** Applies several feedback deltas in one DataStore write, avoiding repeated UI recomputation. */
     suspend fun adjustWeights(deltas: Map<String, Float>) {
         if (deltas.isEmpty()) return

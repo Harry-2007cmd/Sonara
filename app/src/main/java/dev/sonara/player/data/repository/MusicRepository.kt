@@ -1,6 +1,7 @@
 package dev.sonara.player.data.repository
 
 import dev.sonara.player.data.model.AudioFeatureModel
+import dev.sonara.player.data.model.DeleteSongsResult
 import dev.sonara.player.data.model.GroupItem
 import dev.sonara.player.data.model.PlayEventModel
 import dev.sonara.player.data.model.PlaylistInfo
@@ -25,13 +26,17 @@ interface MusicRepository {
     fun observeRecentSongs(limit: Int): Flow<List<Song>>
 
     suspend fun getSongs(ids: List<Long>): List<Song>
-    suspend fun getSong(id: Long): Song?
     suspend fun allPlayableSongs(): List<Song>
-    suspend fun randomSongs(limit: Int): List<Song>
     suspend fun allFingerprints(): List<String>
     suspend fun upsertSongs(songs: List<Song>)
     suspend fun markMissing(ids: List<Long>)
     suspend fun markPresent(fingerprints: List<String>)
+
+    fun observeHiddenSongs(): Flow<List<Song>>
+    suspend fun hiddenUris(): List<String>
+    suspend fun hideSongs(songIds: List<Long>)
+    suspend fun unhideSongs(songIds: List<Long>)
+    suspend fun deleteSongsPermanently(songs: List<Song>): DeleteSongsResult
 
     fun observePlaylists(): Flow<List<PlaylistInfo>>
     fun observePlaylistSongs(playlistId: Long): Flow<List<Song>>
@@ -50,6 +55,5 @@ interface MusicRepository {
 
     fun observeAudioFeatures(): Flow<List<AudioFeatureModel>>
     suspend fun songsNeedingStyle(): List<Song>
-    suspend fun saveAudioFeature(feature: AudioFeatureModel)
     suspend fun saveAudioFeatures(features: List<AudioFeatureModel>)
 }

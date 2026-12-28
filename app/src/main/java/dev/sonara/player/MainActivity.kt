@@ -1,6 +1,7 @@
 package dev.sonara.player
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import dev.sonara.player.data.prefs.AppPreferences
+import dev.sonara.player.playback.PlaybackService
+import dev.sonara.player.playback.PlayerController
 import dev.sonara.player.ui.SonaraApp
 import dev.sonara.player.ui.theme.SonaraTheme
 import kotlinx.coroutines.launch
@@ -22,6 +25,9 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject
     lateinit var preferences: AppPreferences
+
+    @Inject
+    lateinit var playerController: PlayerController
 
     private val requestPermissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -56,5 +62,19 @@ class MainActivity : ComponentActivity() {
             permissions += Manifest.permission.READ_EXTERNAL_STORAGE
         }
         if (permissions.isNotEmpty()) requestPermissions.launch(permissions.toTypedArray())
+    }
+
+    /**
+     * Backup for OEM skins that do not deliver Service.onTaskRemoved() when the app is swiped
+     * away. A finishing activity (swipe from Recent apps, Clear all, Back exit) stops playback;
+     * Home/backgrounding, screen off, and configuration changes are not finishing and keep
+     * background playback alive.
+     */
+    override fun onDestroy() {
+        if (isFinishing && !isChangingConfigurations) {
+            playerController.onAppTaskRemoved()
+            stopService(Intent(this, PlaybackService::class.java))
+        }
+        super.onDestroy()
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +41,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,6 +102,8 @@ fun SonaraApp() {
     val snackbarHostState = remember { SnackbarHostState() }
 
     var pendingPlaylistSong by remember { mutableStateOf<Song?>(null) }
+    var pendingHideSongs by remember { mutableStateOf<List<Song>?>(null) }
+    var pendingDeleteSongs by remember { mutableStateOf<List<Song>?>(null) }
 
     LaunchedEffect(playerState.error) {
         val error = playerState.error
@@ -198,6 +202,8 @@ fun SonaraApp() {
                     onPlayNext = { viewModel.playNext(it) },
                     onAddToQueue = { viewModel.addToQueue(it) },
                     onAddToPlaylist = { pendingPlaylistSong = it },
+                    onHideSongs = { pendingHideSongs = it },
+                    onDeleteSongs = { pendingDeleteSongs = it },
                     onImportMusic = {
                         navController.navigate(RootRoute.Settings.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -218,6 +224,8 @@ fun SonaraApp() {
                     onAddToQueue = { viewModel.addToQueue(it) },
                     onCreatePlaylist = { name, ids -> viewModel.createPlaylist(name, ids) },
                     onAddToPlaylist = { playlistId, ids -> viewModel.addSongsToPlaylist(playlistId, ids) },
+                    onHideSongs = { pendingHideSongs = it },
+                    onDeleteSongs = { pendingDeleteSongs = it },
                     onImportMusic = {
                         navController.navigate(RootRoute.Settings.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -234,6 +242,8 @@ fun SonaraApp() {
                     onPlayNext = { viewModel.playNext(it) },
                     onAddToQueue = { viewModel.addToQueue(it) },
                     onAddToPlaylist = { playlistId, ids -> viewModel.addSongsToPlaylist(playlistId, ids) },
+                    onHideSongs = { pendingHideSongs = it },
+                    onDeleteSongs = { pendingDeleteSongs = it },
                 )
             }
             composable(RootRoute.Settings.route) {
@@ -246,6 +256,8 @@ fun SonaraApp() {
                     onPlayNext = { viewModel.playNext(it) },
                     onAddToQueue = { viewModel.addToQueue(it) },
                     onAddToPlaylist = { pendingPlaylistSong = it },
+                    onHideSongs = { pendingHideSongs = it },
+                    onDeleteSongs = { pendingDeleteSongs = it },
                 )
             }
             composable(
@@ -263,6 +275,8 @@ fun SonaraApp() {
                     onCycleRepeat = viewModel::cycleRepeatMode,
                     onMoveQueueItem = viewModel::moveQueueItem,
                     onRemoveFromQueue = viewModel::removeFromQueue,
+                    onHideSongs = { pendingHideSongs = it },
+                    onDeleteSongs = { pendingDeleteSongs = it },
                 )
             }
         }
@@ -282,6 +296,69 @@ fun SonaraApp() {
             },
         )
     }
+
+    pendingHideSongs?.let { songs ->
+        ConfirmDialog(
+            title = "Hide from library?",
+            body = {
+                Text(
+                    if (songs.size == 1) {
+                        "\"${songs.first().title}\" will be hidden from your library, playlists, and queue. You can restore it in Settings > Hidden songs."
+                    } else {
+                        "${songs.size} songs will be hidden from your library, playlists, and queue. You can restore them in Settings > Hidden songs."
+                    },
+                )
+            },
+            confirmLabel = "Hide",
+            onConfirm = {
+                viewModel.hideSongs(songs)
+                pendingHideSongs = null
+            },
+            onDismiss = { pendingHideSongs = null },
+        )
+    }
+
+    pendingDeleteSongs?.let { songs ->
+        ConfirmDialog(
+            title = "Delete permanently?",
+            body = {
+                Text(
+                    if (songs.size == 1) {
+                        "\"${songs.first().title}\" will be deleted from this device. This cannot be undone."
+                    } else {
+                        "${songs.size} songs will be deleted from this device. This cannot be undone."
+                    },
+                )
+            },
+            confirmLabel = "Delete permanently",
+            onConfirm = {
+                viewModel.deleteSongsPermanently(songs)
+                pendingDeleteSongs = null
+            },
+            onDismiss = { pendingDeleteSongs = null },
+        )
+    }
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    body: @Composable () -> Unit,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        text = body,
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(confirmLabel) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable

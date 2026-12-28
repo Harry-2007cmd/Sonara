@@ -13,6 +13,18 @@ object QueueOps {
         return list.filterIndexed { i, _ -> i != index }
     }
 
+    fun <T> removeByIds(list: List<T>, ids: Set<Long>, idOf: (T) -> Long): List<T> {
+        if (ids.isEmpty() || list.isEmpty()) return list
+        val filtered = list.filterNot { idOf(it) in ids }
+        return if (filtered.size == list.size) list else filtered
+    }
+
+    /** The [additions] whose id is neither in [queue] nor repeated earlier in [additions]. */
+    fun <T> notIn(queue: List<T>, additions: List<T>, idOf: (T) -> Long): List<T> {
+        val seen = queue.mapTo(HashSet()) { idOf(it) }
+        return additions.filter { seen.add(idOf(it)) }
+    }
+
     fun <T> move(list: List<T>, fromIndex: Int, toIndex: Int): List<T> {
         if (fromIndex !in list.indices || toIndex !in list.indices || fromIndex == toIndex) return list
         return list.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
