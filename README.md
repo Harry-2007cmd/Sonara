@@ -156,7 +156,7 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 ## Testing
 
 ```powershell
-.\gradlew.bat test                    # 38 JVM unit tests
+.\gradlew.bat test                    # 41 JVM unit tests
 .\gradlew.bat :app:testDebugUnitTest  # debug variant only
 .\gradlew.bat connectedAndroidTest    # 1 instrumented test (device/emulator required)
 ```
@@ -170,9 +170,9 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 | `data/classifier/StyleClassifierTest.kt` | 3 | Tagged genre confidence, folder-token style inference, deterministic 64-byte embedding |
 | `data/recommendation/OnDeviceRecommenderTest.kt` | 3 | Similar-style ranking after a completed play, AI disabled ignoring history, diverse cold-start selection |
 | `audio/BiquadTest.kt` | 4 | Low/high shelf frequency response, identity passthrough, unity at 0 dB |
-| `audio/EbuR128Test.kt` | 6 | Stereo/mono 1 kHz loudness calibration at 48 kHz and 44.1 kHz, silence/short clips, relative gate, gain/peak policy |
-| `audio/DspCoreTest.kt` | 5 | Unity passthrough, capped normalization gain, auto headroom preventing clipping, gain ramp smoothness, reset snap |
-| `data/loudness/ReplayGainTagsTest.kt` | 5 | ID3v2.3/2.4 TXXX parsing, Vorbis comments, ReplayGain preference over R128, R128 reference conversion, malformed input safety |
+| `audio/EbuR128Test.kt` | 7 | Stereo/mono 1 kHz loudness calibration at 48 kHz and 44.1 kHz, silence/short clips, relative gate, gain/peak policy, extreme-gain clamping |
+| `audio/DspCoreTest.kt` | 6 | Unity passthrough, capped normalization gain, auto headroom preventing clipping, gain ramp smoothness, reset snap, extreme gain stability |
+| `data/loudness/ReplayGainTagsTest.kt` | 6 | ID3v2.3/2.4 TXXX parsing, Vorbis comments, ReplayGain preference over R128, R128 reference conversion, malformed/truncated/huge-length input safety |
 
 **Instrumented tests (`app/src/androidTest/java`)**
 
