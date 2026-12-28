@@ -7,6 +7,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.sonara.player.data.db.AudioFeatureDao
 import dev.sonara.player.data.db.AudioFeatureEntity
 import dev.sonara.player.data.db.GroupProjection
+import dev.sonara.player.data.db.LoudnessDao
 import dev.sonara.player.data.db.PlaylistDao
 import dev.sonara.player.data.db.PlaylistEntity
 import dev.sonara.player.data.db.PlaylistProjection
@@ -45,6 +46,7 @@ class DefaultMusicRepository @Inject constructor(
     private val queueDao: QueueDao = database.queueDao()
     private val playEventDao: PlayEventDao = database.playEventDao()
     private val audioFeatureDao: AudioFeatureDao = database.audioFeatureDao()
+    private val loudnessDao: LoudnessDao = database.loudnessDao()
 
     override fun observeSongs(): Flow<List<Song>> = songDao.observeAll().map { list -> list.map(SongEntity::toModel) }
 
@@ -130,6 +132,7 @@ class DefaultMusicRepository @Inject constructor(
                 playlistDao.removeSongsFromAllPlaylists(chunk)
                 audioFeatureDao.deleteBySongIds(chunk)
                 playEventDao.deleteBySongIds(chunk)
+                loudnessDao.deleteBySongIds(chunk)
                 songDao.deleteByIds(chunk)
             }
             DeleteSongsResult(deletedIds = deletedIds, failed = songs.size - deletedIds.size)

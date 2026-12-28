@@ -6,6 +6,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -21,6 +22,10 @@ data class AppPrefs(
     val dynamicColor: Boolean = false,
     val aiEnabled: Boolean = false,
     val rerankWeights: Map<String, Float> = emptyMap(),
+    val eqEnabled: Boolean = true,
+    val bassGainDb: Float = 2f,
+    val trebleGainDb: Float = 1.5f,
+    val normalizationEnabled: Boolean = true,
 )
 
 @Singleton
@@ -32,6 +37,10 @@ class AppPreferences @Inject constructor(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AI_ENABLED = booleanPreferencesKey("ai_enabled")
         val RERANK_WEIGHTS = stringPreferencesKey("rerank_weights")
+        val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
+        val BASS_GAIN_DB = floatPreferencesKey("bass_gain_db")
+        val TREBLE_GAIN_DB = floatPreferencesKey("treble_gain_db")
+        val NORMALIZATION_ENABLED = booleanPreferencesKey("normalization_enabled")
     }
 
     val prefs: Flow<AppPrefs> = context.sonaraDataStore.data.map { p ->
@@ -40,6 +49,10 @@ class AppPreferences @Inject constructor(
             dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
             aiEnabled = p[Keys.AI_ENABLED] ?: false,
             rerankWeights = decodeWeights(p[Keys.RERANK_WEIGHTS]),
+            eqEnabled = p[Keys.EQ_ENABLED] ?: true,
+            bassGainDb = p[Keys.BASS_GAIN_DB] ?: 2f,
+            trebleGainDb = p[Keys.TREBLE_GAIN_DB] ?: 1.5f,
+            normalizationEnabled = p[Keys.NORMALIZATION_ENABLED] ?: true,
         )
     }
 
@@ -61,6 +74,22 @@ class AppPreferences @Inject constructor(
 
     suspend fun setAiEnabled(enabled: Boolean) {
         context.sonaraDataStore.edit { p -> p[Keys.AI_ENABLED] = enabled }
+    }
+
+    suspend fun setEqEnabled(enabled: Boolean) {
+        context.sonaraDataStore.edit { p -> p[Keys.EQ_ENABLED] = enabled }
+    }
+
+    suspend fun setBassGainDb(db: Float) {
+        context.sonaraDataStore.edit { p -> p[Keys.BASS_GAIN_DB] = db.coerceIn(-6f, 6f) }
+    }
+
+    suspend fun setTrebleGainDb(db: Float) {
+        context.sonaraDataStore.edit { p -> p[Keys.TREBLE_GAIN_DB] = db.coerceIn(-6f, 6f) }
+    }
+
+    suspend fun setNormalizationEnabled(enabled: Boolean) {
+        context.sonaraDataStore.edit { p -> p[Keys.NORMALIZATION_ENABLED] = enabled }
     }
 
     /** Applies several feedback deltas in one DataStore write, avoiding repeated UI recomputation. */

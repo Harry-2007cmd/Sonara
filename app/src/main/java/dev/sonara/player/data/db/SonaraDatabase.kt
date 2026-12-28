@@ -14,8 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         QueueItemEntity::class,
         PlayEventEntity::class,
         AudioFeatureEntity::class,
+        TrackLoudnessEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class SonaraDatabase : RoomDatabase() {
@@ -24,11 +25,20 @@ abstract class SonaraDatabase : RoomDatabase() {
     abstract fun queueDao(): QueueDao
     abstract fun playEventDao(): PlayEventDao
     abstract fun audioFeatureDao(): AudioFeatureDao
+    abstract fun loudnessDao(): LoudnessDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE songs ADD COLUMN isHidden INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `track_loudness` (`songId` INTEGER NOT NULL, `gainDb` REAL NOT NULL, `peakDb` REAL, `source` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`songId`))",
+                )
             }
         }
 
