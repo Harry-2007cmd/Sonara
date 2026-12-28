@@ -18,15 +18,25 @@ class SonaraDspProcessor : BaseAudioProcessor() {
     @Volatile
     private var requested = DspCore.Params()
 
+    // Media3 may keep feeding the old format after configure() until flush() applies the new one.
+    private var pendingSampleRate = 0
+    private var pendingChannels = 0
+
     fun setParams(params: DspCore.Params) {
         requested = params
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
-        if (inputAudioFormat.channelCount !in 1..2) return AudioProcessor.AudioFormat.NOT_SET
-        if (inputAudioFormat.sampleRate <= 0) return AudioProcessor.AudioFormat.NOT_SET
-        core.configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT ||
+            inputAudioFormat.channelCount !in 1..2 ||
+            inputAudioFormat.sampleRate <= 0
+        ) {
+            pendingSampleRate = 0
+            pendingChannels = 0
+            return AudioProcessor.AudioFormat.NOT_SET
+        }
+        pendingSampleRate = inputAudioFormat.sampleRate
+        pendingChannels = inputAudioFormat.channelCount
         return inputAudioFormat
     }
 
@@ -34,7 +44,10 @@ class SonaraDspProcessor : BaseAudioProcessor() {
         val channels = inputAudioFormat.channelCount
         val bytesPerFrame = 2 * channels
         val frameCount = inputBuffer.remaining() / bytesPerFrame
-        if (frameCount <= 0) return
+        if (frameCount <= 0) {
+            inputBuffer.position(inputBuffer.limit())
+            return
+        }
 
         val sampleCount = frameCount * channels
         val input = ShortArray(sampleCount)
@@ -53,10 +66,16 @@ class SonaraDspProcessor : BaseAudioProcessor() {
     }
 
     override fun onFlush() {
-        core.reset()
+        if (pendingSampleRate > 0 && pendingChannels in 1..2) {
+            core.configure(pendingSampleRate, pendingChannels)
+        } else {
+            core.reset()
+        }
     }
 
     override fun onReset() {
+        pendingSampleRate = 0
+        pendingChannels = 0
         core.reset()
     }
 }

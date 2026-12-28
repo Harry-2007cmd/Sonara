@@ -33,7 +33,7 @@ object ReplayGainTags {
             if (!idValid) break
             val frameId = String(tag, offset, 4, Charsets.US_ASCII)
             val frameSize = if (major == 4) synchsafeInt(tag, offset + 4) else bigEndianInt(tag, offset + 4)
-            if (frameSize <= 0 || offset + 10 + frameSize > end) break
+            if (frameSize <= 0 || frameSize > end - offset - 10) break
             val bodyStart = offset + 10
             if (frameId == "TXXX") {
                 parseTxxx(tag, bodyStart, frameSize)?.let { (description, value) ->
@@ -49,7 +49,7 @@ object ReplayGainTags {
         val result = LinkedHashMap<String, String>()
         var offset = 0
         val vendorLen = readLittleEndian(block, offset) ?: return emptyMap()
-        if (vendorLen < 0 || offset + 4 + vendorLen > block.size) return emptyMap()
+        if (vendorLen < 0 || vendorLen > block.size - offset - 4) return emptyMap()
         offset += 4 + vendorLen
         val count = readLittleEndian(block, offset) ?: return emptyMap()
         if (count < 0) return emptyMap()
@@ -57,7 +57,7 @@ object ReplayGainTags {
 
         for (i in 0 until count) {
             val len = readLittleEndian(block, offset) ?: return emptyMap()
-            if (len < 0 || offset + 4 + len > block.size) return emptyMap()
+            if (len < 0 || len > block.size - offset - 4) return emptyMap()
             offset += 4
             val comment = String(block, offset, len, Charsets.UTF_8)
             offset += len
@@ -172,7 +172,7 @@ object ReplayGainTags {
             (bytes[offset + 3].toInt() and 0xFF)
 
     private fun readLittleEndian(bytes: ByteArray, offset: Int): Int? {
-        if (offset < 0 || offset + 4 > bytes.size) return null
+        if (offset < 0 || offset > bytes.size - 4) return null
         return (bytes[offset].toInt() and 0xFF) or
             ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
             ((bytes[offset + 2].toInt() and 0xFF) shl 16) or

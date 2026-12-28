@@ -109,4 +109,27 @@ class DspCoreTest {
         val expected = 8192.0 * 10.0.pow(-6.0 / 20.0)
         assertTrue("first sample was ${output[0]}, expected ~$expected", abs(output[0] - expected) < 30.0)
     }
+
+    @Test
+    fun `extreme normalized gain still processes zero samples without crashing`() {
+        val core = DspCore()
+        core.configure(48000, 1)
+        core.setParams(
+            DspCore.Params(
+                eqEnabled = true,
+                bassDb = 6f,
+                trebleDb = 6f,
+                normalizationEnabled = true,
+                trackGainDb = 1000f,
+                trackPeakDb = -800f,
+            ),
+        )
+        val input = ShortArray(64) { if (it % 2 == 0) 0 else 1000 }
+        val output = ShortArray(64)
+
+        core.process(input, output, 64)
+
+        assertEquals(0, output[0].toInt())
+        assertEquals(64, output.size)
+    }
 }

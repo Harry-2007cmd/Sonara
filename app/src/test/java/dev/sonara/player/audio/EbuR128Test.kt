@@ -92,4 +92,12 @@ class EbuR128Test {
         assertEquals(0f, EbuR128.effectiveGainDb(8f, null), 0.001f)
         assertEquals(-4f, EbuR128.effectiveGainDb(-4f, -1f), 0.001f)
     }
+
+    @Test
+    fun `extreme gains are clamped and never non-finite`() {
+        assertEquals(24f, EbuR128.effectiveGainDb(1000f, -800f), 0.001f)
+        assertEquals(-60f, EbuR128.effectiveGainDb(-500f, null), 0.001f)
+        assertEquals(0f, EbuR128.effectiveGainDb(Float.NaN, null), 0.001f)
+        assertEquals(0f, EbuR128.effectiveGainDb(6f, Float.NaN), 0.001f)
+    }
 }

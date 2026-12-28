@@ -65,7 +65,8 @@ class LoudnessAnalyzer @Inject constructor(
                                 val sampleSize = try {
                                     extractor.readSampleData(inputBuffer, 0)
                                 } catch (e: Exception) {
-                                    -1
+                                    // A broken file must not be measured from a partial decode.
+                                    return null
                                 }
                                 if (sampleSize < 0) {
                                     decoder.queueInputBuffer(inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)

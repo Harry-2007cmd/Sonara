@@ -120,6 +120,34 @@ class ReplayGainTagsTest {
     }
 
     @Test
+    fun `huge declared lengths in malformed tags never throw`() {
+        val hugeId3 = ByteArrayOutputStream().apply {
+            write("ID3".toByteArray(Charsets.US_ASCII))
+            write(byteArrayOf(3, 0, 0))
+            write(synchsafe(20))
+            write("TXXX".toByteArray(Charsets.US_ASCII))
+            write(bigEndian(Int.MAX_VALUE))
+            write(byteArrayOf(0, 0))
+            write(ByteArray(10))
+        }.toByteArray()
+        assertTrue(ReplayGainTags.parseId3Txxx(hugeId3).isEmpty())
+
+        val hugeVorbis = ByteArrayOutputStream().apply {
+            fun writeLe(value: Int) {
+                write(value and 0xFF)
+                write((value shr 8) and 0xFF)
+                write((value shr 16) and 0xFF)
+                write((value shr 24) and 0xFF)
+            }
+            writeLe(0)
+            writeLe(1)
+            writeLe(Int.MAX_VALUE)
+            write("a=b".toByteArray(Charsets.UTF_8))
+        }.toByteArray()
+        assertTrue(ReplayGainTags.parseVorbisComments(hugeVorbis).isEmpty())
+    }
+
+    @Test
     fun `skips other ID3 frames before TXXX`() {
         val title = ByteArray(1 + 4) { if (it == 0) 0 else 'S'.code.toByte() }
         val tag = id3Tag(

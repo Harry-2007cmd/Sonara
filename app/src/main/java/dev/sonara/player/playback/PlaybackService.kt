@@ -111,7 +111,14 @@ class PlaybackService : MediaSessionService() {
         // calling super.
     }
 
-    /** Pushes the current preferences and the current track's loudness into the DSP processor. */
+    /**
+     * Pushes the current preferences and the current track's loudness into the DSP processor.
+     *
+     * ponytail: the per-track gain follows the main-thread media-item callback, while Media3 can
+     * buffer a sliver of a gaplessly auto-advanced track on the playback thread before that
+     * callback runs. If that window is ever audible, bind the gain to the renderer's stream
+     * change (which runs on the playback thread) instead of this listener.
+     */
     private fun pushParams() {
         val state = soundSettings.state.value
         val songId = player?.currentMediaItem?.mediaId?.toLongOrNull()

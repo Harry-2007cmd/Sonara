@@ -16,10 +16,17 @@ object EbuR128 {
     const val TARGET_LUFS = -18f
     const val PEAK_CEILING_DB = -1f
 
+    /** Bounds keep extreme tag values from overflowing the linear gain to infinity/NaN. */
+    const val MAX_GAIN_DB = 24f
+    const val MIN_GAIN_DB = -60f
+
     fun analysisGainDb(integratedLufs: Float): Float = TARGET_LUFS - integratedLufs
 
-    fun effectiveGainDb(gainDb: Float, peakDb: Float?): Float =
-        if (peakDb == null) min(gainDb, 0f) else min(gainDb, PEAK_CEILING_DB - peakDb)
+    fun effectiveGainDb(gainDb: Float, peakDb: Float?): Float {
+        if (!gainDb.isFinite()) return 0f
+        val peakCap = if (peakDb != null && peakDb.isFinite()) PEAK_CEILING_DB - peakDb else 0f
+        return min(gainDb, peakCap).coerceIn(MIN_GAIN_DB, MAX_GAIN_DB)
+    }
 
     class Meter(private val sampleRateHz: Int, private val channels: Int) {
         private val shelf = Array(channels) { Biquad() }
