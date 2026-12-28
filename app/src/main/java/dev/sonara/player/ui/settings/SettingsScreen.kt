@@ -38,12 +38,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,6 +64,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import dev.sonara.player.work.IndexWorker
 import dev.sonara.player.work.StyleWorker
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -72,6 +75,7 @@ fun SettingsScreen(
     val colors = MaterialTheme.colorScheme
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val hiddenSongs by viewModel.hiddenSongs.collectAsStateWithLifecycle()
+    val loudnessProgress by viewModel.loudnessProgress.collectAsStateWithLifecycle()
     var notificationGranted by remember { mutableStateOf(hasNotificationPermission(context)) }
     var showHiddenSongs by rememberSaveable { mutableStateOf(false) }
 
@@ -246,6 +250,48 @@ fun SettingsScreen(
         }
 
         item {
+            SettingsSection(title = "Sound") {
+                SettingToggle(
+                    title = "Equalizer",
+                    body = "Gentle bass and treble boost, adjustable to taste",
+                    checked = prefs.eqEnabled,
+                    onCheckedChange = viewModel::setEqEnabled,
+                )
+                if (prefs.eqEnabled) {
+                    GainSlider(
+                        label = "Bass",
+                        value = prefs.bassGainDb,
+                        onCommit = viewModel::setBassGainDb,
+                    )
+                    GainSlider(
+                        label = "Treble",
+                        value = prefs.trebleGainDb,
+                        onCommit = viewModel::setTrebleGainDb,
+                    )
+                }
+                SettingToggle(
+                    title = "Volume normalization",
+                    body = "Keep songs at a similar loudness. Analysis runs while charging",
+                    checked = prefs.normalizationEnabled,
+                    onCheckedChange = viewModel::setNormalizationEnabled,
+                )
+                if (prefs.normalizationEnabled) {
+                    val status = when {
+                        loudnessProgress.total == 0 ->
+                            "Loudness analysis runs in the background while charging"
+                        loudnessProgress.measured >= loudnessProgress.total -> "All songs measured"
+                        else -> "${loudnessProgress.measured} of ${loudnessProgress.total} songs measured · continues while charging"
+                    }
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item {
             SettingsSection(title = "Recommendations") {
                 SettingToggle(
                     title = "On-device recommendations",
@@ -377,6 +423,32 @@ private fun SettingToggle(
                 checkedTrackColor = MaterialTheme.colorScheme.secondary,
                 checkedThumbColor = MaterialTheme.colorScheme.onSecondary,
             ),
+        )
+    }
+}
+
+@Composable
+private fun GainSlider(
+    label: String,
+    value: Float,
+    onCommit: (Float) -> Unit,
+) {
+    var current by remember(value) { mutableFloatStateOf(value) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                String.format(Locale.US, "%+.1f dB", current),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = current,
+            onValueChange = { current = it },
+            onValueChangeFinished = { onCommit(current) },
+            valueRange = -6f..6f,
+            steps = 23,
         )
     }
 }
