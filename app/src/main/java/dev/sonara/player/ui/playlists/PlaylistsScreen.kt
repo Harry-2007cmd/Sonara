@@ -106,8 +106,8 @@ fun PlaylistsScreen(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(
@@ -115,10 +115,10 @@ fun PlaylistsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Playlists", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                Button(onClick = { showCreate = true }, shape = RoundedCornerShape(50)) {
+                Button(onClick = { showCreate = true }, shape = RoundedCornerShape(10.dp)) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("New playlist", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(8.dp))
+                    Text("New playlist", fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -127,7 +127,7 @@ fun PlaylistsScreen(
             item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
                     title = "No playlists yet",
-                    body = "Create a playlist or save your current queue.",
+                    body = "Create a playlist or save your current queue",
                 )
             }
         } else {
@@ -152,20 +152,26 @@ fun PlaylistsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(
+                        Icons.AutoMirrored.Filled.QueueMusic,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                     Spacer(Modifier.width(12.dp))
                     Text(
                         "Save queue as playlist",
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f),
                     )
                     Icon(
                         Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
+                        modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -197,7 +203,7 @@ fun PlaylistsScreen(
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Delete playlist?", style = MaterialTheme.typography.titleLarge) },
-            text = { Text("\"${target.name}\" will be removed. Songs stay in your library.") },
+            text = { Text("\"${target.name}\" will be removed. Songs stay in your library") },
             confirmButton = {
                 TextButton(onClick = { viewModel.delete(target.id); deleteTarget = null }) { Text("Delete") }
             },
@@ -228,7 +234,7 @@ private fun PlaylistTile(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     PaperCard(modifier = Modifier.fillMaxWidth(), onClick = onOpen) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(8.dp)) {
             PlaylistMosaic(seed = playlist.id, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
             Spacer(Modifier.size(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,18 +242,18 @@ private fun PlaylistTile(
                     Text(
                         playlist.name,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${playlist.songCount} songs",
+                        "${playlist.songCount} ${if (playlist.songCount == 1) "song" else "songs"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Box {
-                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(40.dp)) {
                         Icon(
                             Icons.Default.MoreVert,
                             contentDescription = "Playlist actions",
@@ -272,21 +278,19 @@ private fun PlaylistTile(
     }
 }
 
-/** Generated 2x2 cover in the brand palette. Each playlist gets a stable, different colour mix. */
+/** Quiet 2x2 paper sleeve in neutral steps. Each playlist gets a stable tile order. */
 @Composable
 private fun PlaylistMosaic(seed: Long, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val palette = listOf(
-        colors.primary,
-        colors.secondary,
-        colors.tertiary,
-        colors.primaryContainer,
-        colors.secondaryContainer,
-        colors.tertiaryContainer,
+        colors.surfaceContainerHigh,
+        colors.surfaceContainer,
+        colors.surfaceContainerLow,
+        colors.surfaceContainerHighest,
     )
     val tiles = List(4) { i -> palette[(seed + i).mod(palette.size.toLong()).toInt()] }
     Column(
-        modifier = modifier.clip(RoundedCornerShape(12.dp)),
+        modifier = modifier.clip(RoundedCornerShape(8.dp)),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         repeat(2) { row ->
@@ -307,8 +311,8 @@ private fun PlaylistMosaic(seed: Long, modifier: Modifier = Modifier) {
                         Icon(
                             Icons.Default.MusicNote,
                             contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = Color.White.copy(alpha = 0.55f),
+                            modifier = Modifier.size(18.dp),
+                            tint = colors.onSurfaceVariant.copy(alpha = 0.5f),
                         )
                     }
                 }
@@ -350,7 +354,7 @@ private fun PlaylistDetailScreen(
                 .fillMaxSize()
                 .padding(inner),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item {
                 Row(
@@ -360,21 +364,21 @@ private fun PlaylistDetailScreen(
                     Button(
                         onClick = { if (songs.isNotEmpty()) onPlaySong(songs, 0) },
                         enabled = songs.isNotEmpty(),
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(10.dp),
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("Play")
                     }
                     OutlinedButton(
                         onClick = { onAddToQueue(songs) },
                         enabled = songs.isNotEmpty(),
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(10.dp),
                     ) { Text("Add to queue") }
                 }
             }
             if (songs.isEmpty()) {
-                item { EmptyState(title = "Playlist is empty", body = "Add songs from Library using a song's menu.") }
+                item { EmptyState(title = "Playlist is empty", body = "Add songs from Library using a song's menu") }
             } else {
                 itemsIndexed(songs, key = { _, song -> "pl-${playlist.id}-${song.id}" }) { index, song ->
                     Row(verticalAlignment = Alignment.CenterVertically) {

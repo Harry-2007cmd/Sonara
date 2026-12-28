@@ -66,7 +66,7 @@ fun SearchScreen(
             SonaraSearchField(
                 value = query,
                 onValueChange = { viewModel.query.value = it },
-                placeholder = "Search your library",
+                placeholder = "Search",
                 modifier = Modifier
                     .weight(1f)
                     .focusRequester(focusRequester),
@@ -77,23 +77,23 @@ fun SearchScreen(
         when {
             query.isBlank() -> EmptyState(
                 title = "Search your music",
-                body = "Find songs by title, artist, or album.",
+                body = "Find songs by title, artist, or album",
             )
             results.isEmpty() -> EmptyState(
                 title = "No results",
-                body = "Nothing matched \"$query\".",
+                body = "Nothing matched \"$query\"",
             )
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 item {
                     Text(
                         "${results.size} ${if (results.size == 1) "result" else "results"} for '${query.trim()}'",
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 6.dp),
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
                 itemsIndexed(results, key = { _, song -> "search-${song.id}" }) { index, song ->

@@ -1,5 +1,6 @@
 package dev.sonara.player.ui.player
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,9 +62,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,33 +95,25 @@ fun PlayerScreen(
     var sliderActive by remember { mutableStateOf(false) }
     val duration = (state.durationMs.takeIf { it > 0 } ?: song?.durationMs ?: 0L).coerceAtLeast(1L)
     val progress = if (sliderActive) sliderPosition else (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        colors.primaryContainer.copy(alpha = 0.55f),
-                        colors.background,
-                        colors.background,
-                    ),
-                ),
-            )
+            .background(colors.background)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 16.dp, top = 4.dp),
+                .padding(start = 4.dp, end = 16.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text("Now playing", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Now playing", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
         }
 
         Column(
@@ -131,7 +121,7 @@ fun PlayerScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(12.dp))
@@ -141,8 +131,7 @@ fun PlayerScreen(
                 modifier = Modifier
                     .widthIn(max = 360.dp)
                     .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .shadow(14.dp, artShape),
+                    .aspectRatio(1f),
                 shape = artShape,
             )
 
@@ -204,7 +193,7 @@ fun PlayerScreen(
                     )
                 }
                 IconButton(onClick = onPrevious, enabled = song != null) {
-                    Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(34.dp))
+                    Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", modifier = Modifier.size(32.dp))
                 }
                 FilledIconButton(
                     onClick = onTogglePlayPause,
@@ -218,11 +207,11 @@ fun PlayerScreen(
                     Icon(
                         if (state.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = if (state.isPlaying) "Pause" else "Play",
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(32.dp),
                     )
                 }
                 IconButton(onClick = onNext, enabled = song != null) {
-                    Icon(Icons.Default.SkipNext, contentDescription = "Next", modifier = Modifier.size(34.dp))
+                    Icon(Icons.Default.SkipNext, contentDescription = "Next", modifier = Modifier.size(32.dp))
                 }
                 IconButton(onClick = onCycleRepeat) {
                     val icon = if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
@@ -260,7 +249,7 @@ fun PlayerScreen(
                 Text(
                     "Queue (${state.queue.size} ${if (state.queue.size == 1) "song" else "songs"})",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Open queue")
@@ -295,39 +284,40 @@ private fun QueueSheet(
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text("Up next", style = MaterialTheme.typography.titleLarge)
             Text(
-                "${state.queue.size} songs in queue",
+                "${state.queue.size} ${if (state.queue.size == 1) "song" else "songs"} in queue",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
             if (state.queue.isEmpty()) {
-                Text("Queue is empty.", modifier = Modifier.padding(vertical = 24.dp))
+                Text("Queue is empty", modifier = Modifier.padding(vertical = 24.dp))
             } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(state.queue, key = { index, song -> "queue-$index-${song.id}" }) { index, song ->
                         val isCurrent = index == state.currentIndex
                         Card(
                             shape = RoundedCornerShape(14.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isCurrent) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerLow
                                 },
                             ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 SongArtwork(artPath = song.artPath, size = 40)
-                                Spacer(Modifier.size(10.dp))
+                                Spacer(Modifier.size(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         song.title,
-                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

@@ -368,11 +368,11 @@ private fun HomeHeader(onSearch: () -> Unit) {
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
+            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("Sonara", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         OfflinePill()
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onSearch) {
@@ -384,21 +384,21 @@ private fun HomeHeader(onSearch: () -> Unit) {
 @Composable
 private fun OfflinePill() {
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(6.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(6.dp)
+                    .size(8.dp)
                     .clip(CircleShape)
                     .background(OliveSage),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(4.dp))
             Text(
                 "Offline",
                 style = MaterialTheme.typography.labelSmall,
@@ -421,8 +421,8 @@ private fun MiniPlayer(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 2.dp,
@@ -431,14 +431,14 @@ private fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+                    .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SongArtwork(artPath = song.artPath, size = 36)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(12.dp))
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(song.title) }
+                        withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(song.title) }
                         if (song.artist.isNotBlank()) append("  ·  ${song.artist}")
                     },
                     modifier = Modifier.weight(1f),
