@@ -52,7 +52,7 @@ See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the
 
 ## Build and run
 
-1. Open the project root (`D:\OpenCode\Sonara`) in the latest Android Studio.
+1. Open the project root (the folder you cloned) in the latest Android Studio.
 2. Install Android SDK Platform 37.2 and Build-Tools 37.0.0.
 3. Use a **JDK 17+** toolchain (AGP 9.5 requires JDK 17 or newer). The project uses the Gradle wrapper (`9.9.4`).
 4. Sync Gradle and run the `app` configuration on an Android device or emulator running **API 26+**.
@@ -60,8 +60,8 @@ See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the
 Command line (PowerShell, from the project root):
 
 ```powershell
-# Only needed if local.properties points to a missing SDK folder:
-$env:ANDROID_HOME = "C:\Users\LENOVO\AppData\Local\Android\Sdk"
+# Only needed if Gradle cannot find your Android SDK:
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 .\gradlew.bat :app:assembleDebug      # APK -> app\build\outputs\apk\debug\app-debug.apk
 .\gradlew.bat :app:installDebug       # build + install on a connected device/emulator
@@ -69,7 +69,7 @@ $env:ANDROID_HOME = "C:\Users\LENOVO\AppData\Local\Android\Sdk"
 .\gradlew.bat connectedAndroidTest    # instrumented tests (device/emulator required)
 ```
 
-> **Note:** `local.properties` sets `sdk.dir`; if that directory does not exist on your machine, either update it or set `ANDROID_HOME` as shown above. Add `--offline` to any Gradle command to use cached dependencies only.
+> **Note:** if `sdk.dir` in `local.properties` points to a folder that does not exist, either update it or set `ANDROID_HOME` as shown above. Add `--offline` to any Gradle command to use cached dependencies only.
 
 ## How to use
 
@@ -129,7 +129,7 @@ app/src/main/java/dev/sonara/player/
 
 `PlaybackService` is a Media3 `MediaSessionService` foreground service (`foregroundServiceType="mediaPlayback"`) that owns a single `ExoPlayer` with `USAGE_MEDIA` / `AUDIO_CONTENT_TYPE_MUSIC` and audio-becoming-noisy handling. `SonaraViewModel` connects to it through a singleton `SonaraPlayerController` holding a `MediaController`.
 
-Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio playing when a session is active and the task is removed — which on OEM skins such as Xiaomi/HyperOS leaves the service and notification alive after swiping the app away from Recent apps. `PlaybackService` overrides `onTaskRemoved()` (without calling `super`, as Media3 documents for this case) to:
+Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio playing when a session is active and the task is removed — which on some manufacturer Android skins leaves the service and notification alive after swiping the app away from Recent apps. `PlaybackService` overrides `onTaskRemoved()` (without calling `super`, as Media3 documents for this case) to:
 
 1. Flush the current queue snapshot (song IDs, index, shuffle/repeat, position) to Room, stop and clear the in-app `MediaController`, and release its binding (`PlayerController.onAppTaskRemoved()`).
 2. Pause, release the `MediaSession` (which cancels the media notification and lock-screen controls) and `ExoPlayer`, call `stopForeground(STOP_FOREGROUND_REMOVE)`/cancel the Media3 notification id, and `stopSelf()`.
@@ -175,7 +175,7 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 | --- | --- | --- |
 | `playback/PlaybackServiceInstrumentedTest.kt` | 1 | `MediaController` connects to `PlaybackService.sessionToken` within 5 s and exposes valid controller state |
 
-There are no `TODO`/`FIXME` markers in `app/src`. Instrumented tests require a connected device or emulator; no device is attached in this environment.
+Instrumented tests require a connected device or emulator.
 
 ## Known limitations
 
@@ -183,4 +183,4 @@ There are no `TODO`/`FIXME` markers in `app/src`. Instrumented tests require a c
 - No tag editing, lyrics, equalizer, Android Auto, streaming, or accounts.
 - The on-device classifier and ranker use deterministic local embeddings rather than a bundled pretrained TFLite artifact; no model download or network access is required.
 - Unsupported or corrupt files are indexed but marked unavailable and should not crash the queue.
-- Tests must be executed on a machine with a valid Android SDK path (`local.properties` / `ANDROID_HOME`); no device/emulator is connected here, so instrumented tests have not been run.
+- Tests require a valid Android SDK path (`local.properties` / `ANDROID_HOME`).
