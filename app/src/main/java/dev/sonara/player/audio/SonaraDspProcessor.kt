@@ -39,6 +39,7 @@ class SonaraDspProcessor : BaseAudioProcessor() {
         val sampleCount = frameCount * channels
         val input = ShortArray(sampleCount)
         inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(input)
+        inputBuffer.position(inputBuffer.position() + sampleCount * 2)
         val output = ShortArray(sampleCount)
 
         core.setParams(requested)
@@ -47,8 +48,8 @@ class SonaraDspProcessor : BaseAudioProcessor() {
         val byteCount = sampleCount * 2
         val out = replaceOutputBuffer(byteCount)
         out.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(output)
-        out.position(0)
-        out.limit(byteCount)
+        out.position(byteCount)
+        out.flip()
     }
 
     override fun onFlush() {
