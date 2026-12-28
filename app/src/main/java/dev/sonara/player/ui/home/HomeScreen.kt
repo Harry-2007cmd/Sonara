@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
@@ -30,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -67,14 +64,18 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item {
             Column(modifier = Modifier.padding(bottom = 16.dp)) {
-                Text("Good to hear you.", style = MaterialTheme.typography.headlineLarge)
+                Text("On this phone", style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (songCount > 0) "$songCount songs in your offline library, ready to play." else "Your offline library, ready to play.",
+                    text = if (songCount > 0) {
+                        "$songCount ${if (songCount == 1) "song" else "songs"} in your library, ready to play"
+                    } else {
+                        "Import a folder to start listening"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -85,28 +86,25 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(10.dp),
                 ) {
-                    Icon(Icons.Default.Shuffle, contentDescription = null)
+                    Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Shuffle all", fontWeight = FontWeight.SemiBold)
+                    Text("Shuffle all", fontWeight = FontWeight.Medium)
                 }
             }
         }
 
         item {
             PaperCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Column {
-                            Text("Made for you", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                "On-device picks. Nothing leaves your phone.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Picked on this phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                        Text(
+                            "On-device picks that never leave your phone",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     if (recommendations.styles.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -115,8 +113,8 @@ fun HomeScreen(
                                     selected = false,
                                     onClick = { onPlayStyle(style) },
                                     label = { Text("Because you like $style") },
-                                    leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                    shape = RoundedCornerShape(50),
+                                    leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                    shape = RoundedCornerShape(8.dp),
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         labelColor = MaterialTheme.colorScheme.onSurface,
@@ -127,14 +125,14 @@ fun HomeScreen(
                         }
                     } else {
                         Text(
-                            "Play a few songs and Sonara will learn your taste, right here on your phone.",
-                            style = MaterialTheme.typography.bodySmall,
+                            "Play a few songs and Sonara will learn your taste, right here on your phone",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         recommendationSection(
@@ -152,17 +150,17 @@ fun HomeScreen(
 
         recommendations.becauseYouPlayed?.let { section ->
             item {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 SectionHeader(
                     title = "Because you played ${section.seed.title}",
                     actionLabel = "Add all",
                     onAction = { onAddStyleToQueue(section.style) },
                 )
                 Text(
-                    "More ${section.style.lowercase()} from your library.",
+                    "More ${section.style.lowercase()} from your library",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
             recommendationSection(
@@ -193,7 +191,7 @@ fun HomeScreen(
         )
 
         item {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             SectionHeader(title = "Recently played")
         }
 
@@ -208,7 +206,7 @@ fun HomeScreen(
                     )
                 } else {
                     Text(
-                        "Play a song and it will show up here.",
+                        "Play a song and it will show up here",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp),
@@ -239,18 +237,17 @@ private fun RecentTile(song: Song, onClick: () -> Unit) {
             .width(108.dp)
             .clip(shape)
             .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ArtworkImage(
             artPath = song.artPath,
             modifier = Modifier.size(108.dp),
             shape = shape,
         )
-        Spacer(Modifier.height(4.dp))
         Text(
             song.title,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -281,7 +278,7 @@ private fun LazyListScope.recommendationSection(
         item {
             SectionHeader(
                 title = title,
-                modifier = Modifier.padding(top = 6.dp),
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                 actionLabel = "Add all",
                 onAction = onAddAll,
             )

@@ -1,5 +1,6 @@
 package dev.sonara.player.ui.library
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -125,7 +126,7 @@ fun LibraryScreen(
         SonaraSearchField(
             value = query,
             onValueChange = { viewModel.query.value = it },
-            placeholder = "Search songs, artists, albums",
+            placeholder = "Search",
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             onClear = { viewModel.query.value = "" },
         )
@@ -148,7 +149,7 @@ fun LibraryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SortChip("Title", sort == SongSort.TITLE) { viewModel.sort.value = SongSort.TITLE }
@@ -181,14 +182,14 @@ fun LibraryScreen(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (selectedTab == LibraryTab.SONGS) 2.dp else 10.dp),
+            verticalArrangement = Arrangement.spacedBy(if (selectedTab == LibraryTab.SONGS) 4.dp else 8.dp),
         ) {
             if (selectedTab == LibraryTab.SONGS) {
                 if (songs.isEmpty()) {
                     item {
                         EmptyState(
                             title = if (query.isBlank()) "Your library is empty" else "No matches",
-                            body = if (query.isBlank()) "Import a music folder from Settings to start building your offline library." else "Try a different search.",
+                            body = if (query.isBlank()) "Import a music folder from Settings to start building your offline library" else "Try a different search",
                             actionLabel = if (query.isBlank()) "Import music folder" else null,
                             onAction = if (query.isBlank()) onImportMusic else null,
                         )
@@ -225,7 +226,7 @@ fun LibraryScreen(
                     item {
                         EmptyState(
                             title = "Nothing here yet",
-                            body = "Import and scan music to see ${selectedTab.label.lowercase()}.",
+                            body = "Import and scan music to see ${selectedTab.label.lowercase()}",
                             actionLabel = "Import music folder",
                             onAction = onImportMusic,
                         )
@@ -264,7 +265,7 @@ private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(8.dp),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = Color.Transparent,
             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -274,7 +275,7 @@ private fun SortChip(label: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Sage-green action card shown while songs are multi-selected. */
+/** Contextual action bar shown while songs are multi-selected. */
 @Composable
 private fun SelectionBar(
     count: Int,
@@ -289,19 +290,20 @@ private fun SelectionBar(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, colors.outlineVariant),
         colors = CardDefaults.cardColors(
-            containerColor = colors.secondaryContainer,
-            contentColor = colors.onSecondaryContainer,
+            containerColor = colors.surfaceContainerHigh,
+            contentColor = colors.onSurface,
         ),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "$count ${if (count == 1) "song" else "songs"} selected",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = 8.dp),
@@ -330,13 +332,13 @@ private fun SelectionBar(
 private fun SelectionAction(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .alpha(if (enabled) 1f else 0.4f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -381,7 +383,7 @@ private fun GroupDetailScreen(
                 .fillMaxSize()
                 .padding(inner),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             itemsIndexed(songs, key = { _, song -> "${key}-${song.id}" }) { index, song ->
                 SongRow(
@@ -438,7 +440,7 @@ fun AddToPlaylistDialog(
                     }
                 }
                 if (playlists.isEmpty()) {
-                    Text("No playlists yet. Create one above.", style = MaterialTheme.typography.bodySmall)
+                    Text("No playlists yet. Create one above", style = MaterialTheme.typography.bodySmall)
                 }
             }
         },

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -92,9 +91,9 @@ fun SongRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) colors.primaryContainer.copy(alpha = 0.6f) else Color.Transparent)
+            .background(if (selected) colors.surfaceContainerHigh else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SongArtwork(artPath = song.artPath, size = 48)
@@ -103,7 +102,7 @@ fun SongRow(
             Text(
                 text = song.title,
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (song.isPlayable) colors.onSurface else colors.onSurface.copy(alpha = 0.5f),
@@ -195,7 +194,7 @@ fun ArtworkImage(
 
 @Composable
 fun SongArtwork(artPath: String?, size: Int, modifier: Modifier = Modifier) {
-    val radius = (size * 0.16f).coerceAtLeast(6f).dp
+    val radius = if (size <= 40) 6.dp else 8.dp
     ArtworkImage(
         artPath = artPath,
         modifier = modifier.size(size.dp),
@@ -233,7 +232,7 @@ fun PaperCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(16.dp)
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
     val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -275,7 +274,7 @@ fun SectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -284,7 +283,7 @@ fun SectionHeader(
             Text(
                 text = actionLabel,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
@@ -319,7 +318,7 @@ fun SonaraSearchField(
             }
         },
         singleLine = true,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(10.dp),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = colors.surfaceContainer,
             unfocusedContainerColor = colors.surfaceContainer,
@@ -347,18 +346,18 @@ fun GroupCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SongArtwork(artPath = item.artPath, size = 56)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.displayName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.size(2.dp))
+                Spacer(Modifier.size(4.dp))
                 Text(
-                    "${item.songCount} songs",
+                    "${item.songCount} ${if (item.songCount == 1) "song" else "songs"}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -381,20 +380,6 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .clip(RoundedCornerShape(48.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Default.Album,
-                contentDescription = null,
-                modifier = Modifier.size(52.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
         Text(
             title,
             style = MaterialTheme.typography.headlineSmall,
@@ -407,8 +392,8 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction, shape = RoundedCornerShape(50)) {
-                Icon(Icons.Default.Add, contentDescription = null)
+            Button(onClick = onAction, shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(actionLabel)
             }
