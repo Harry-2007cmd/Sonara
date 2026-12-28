@@ -3,7 +3,7 @@ package dev.sonara.player.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // "Retro-HiFi Light" brand palette (from the UI template).
-val Terracotta = Color(0xFFD45A38)
+val Terracotta = Color(0xFFB54A2A)
 val OliveSage = Color(0xFF486B52)
 val WarmOchre = Color(0xFFDDA045)
 val WarmOatmeal = Color(0xFFF8F5EE)

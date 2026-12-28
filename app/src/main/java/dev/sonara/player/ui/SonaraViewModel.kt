@@ -112,9 +112,9 @@ class SonaraViewModel @Inject constructor(
         viewModelScope.launch {
             repository.hideSongs(ids)
             _snackbarMessage.value = if (ids.size == 1) {
-                "Song hidden. Restore it in Settings > Hidden songs."
+                "Song hidden, restore it in Settings > Hidden songs"
             } else {
-                "${ids.size} songs hidden. Restore them in Settings > Hidden songs."
+                "${ids.size} songs hidden, restore them in Settings > Hidden songs"
             }
         }
     }
@@ -129,9 +129,9 @@ class SonaraViewModel @Inject constructor(
                 result.failed == 0 && result.deleted > 0 ->
                     if (result.deleted == 1) "Song deleted permanently" else "${result.deleted} songs deleted permanently"
                 result.deleted == 0 ->
-                    "Couldn't delete ${if (songs.size == 1) "the song" else "the songs"}. Re-import the folder in Settings to grant write access."
+                    "Couldn't delete ${if (songs.size == 1) "the song" else "the songs"}, re-import the folder in Settings to grant write access"
                 else ->
-                    "Deleted ${result.deleted}; ${result.failed} could not be deleted. Re-import the folder in Settings to grant write access."
+                    "Deleted ${result.deleted}, ${result.failed} could not be deleted, re-import the folder in Settings to grant write access"
             }
         }
     }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,7 +92,7 @@ fun SettingsScreen(
             }
             viewModel.addTreeUri(uri.toString())
             enqueueIndex(context)
-            onMessage("Folder added. Scanning your library…")
+            onMessage("Folder added, scanning your library…")
         }
     }
 
@@ -111,16 +113,14 @@ fun SettingsScreen(
 
         item {
             SettingsSection(title = "Library") {
-                OutlinedButton(
+                Button(
                     onClick = { folderPicker.launch(null) },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, colors.primary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
+                    shape = RoundedCornerShape(10.dp),
                 ) {
-                    Icon(Icons.Default.FolderOpen, contentDescription = null)
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Import music folder", fontWeight = FontWeight.SemiBold)
+                    Text("Import music folder", fontWeight = FontWeight.Medium)
                 }
                 OutlinedButton(
                     onClick = {
@@ -128,15 +128,16 @@ fun SettingsScreen(
                         onMessage("Rescan started")
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, colors.outline),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, colors.outlineVariant),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Rescan library")
                 }
                 Text(
-                    "Music is indexed in place, never copied.",
+                    "Music is indexed in place, never copied",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -147,9 +148,9 @@ fun SettingsScreen(
             SettingsSection(title = "Hidden songs") {
                 Text(
                     if (hiddenSongs.isEmpty()) {
-                        "No hidden songs. Hide a song from its menu to keep it out of your library without deleting the file."
+                        "No hidden songs. Hide a song from its menu to keep it out of your library without deleting the file"
                     } else {
-                        "${hiddenSongs.size} ${if (hiddenSongs.size == 1) "song is" else "songs are"} hidden from your library, playlists, and queue."
+                        "${hiddenSongs.size} ${if (hiddenSongs.size == 1) "song is" else "songs are"} hidden from your library, playlists, and queue"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
@@ -158,8 +159,9 @@ fun SettingsScreen(
                     onClick = { showHiddenSongs = true },
                     enabled = hiddenSongs.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, colors.outline),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, colors.outlineVariant),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                 ) {
                     Text("Manage hidden songs")
                 }
@@ -170,7 +172,7 @@ fun SettingsScreen(
             SettingsSection(title = "Imported folders") {
                 if (prefs.treeUris.isEmpty()) {
                     Text(
-                        "No folders imported yet.",
+                        "No folders imported yet",
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant,
                     )
@@ -195,7 +197,7 @@ fun SettingsScreen(
                             }
                             IconButton(onClick = {
                                 viewModel.removeTreeUri(uriString)
-                                onMessage("Folder removed. Rescan to update the library.")
+                                onMessage("Folder removed, rescan to update the library")
                             }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Remove folder", tint = colors.onSurfaceVariant)
                             }
@@ -222,7 +224,9 @@ fun SettingsScreen(
                         } else {
                             OutlinedButton(
                                 onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                                shape = RoundedCornerShape(50),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, colors.outlineVariant),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                             ) { Text("Allow") }
                         }
                     }
@@ -234,7 +238,7 @@ fun SettingsScreen(
             SettingsSection(title = "Appearance") {
                 SettingToggle(
                     title = "Dynamic color",
-                    body = "Use wallpaper colors on Android 12+. Off keeps Sonara's warm terracotta look.",
+                    body = "Use wallpaper colors on Android 12+. Off keeps the warm terracotta look",
                     checked = prefs.dynamicColor,
                     onCheckedChange = viewModel::setDynamicColor,
                 )
@@ -242,10 +246,10 @@ fun SettingsScreen(
         }
 
         item {
-            SettingsSection(title = "On-device intelligence") {
+            SettingsSection(title = "Recommendations") {
                 SettingToggle(
-                    title = "Local AI recommendations",
-                    body = "Learn from your listening history locally and rank suggestions on this device.",
+                    title = "On-device recommendations",
+                    body = "Learn from your listening history and rank suggestions on this device",
                     checked = prefs.aiEnabled,
                     onCheckedChange = viewModel::setAiEnabled,
                 )
@@ -255,15 +259,16 @@ fun SettingsScreen(
                         onMessage("Style scan started")
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, colors.outline),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, colors.outlineVariant),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Rebuild style tags")
                 }
                 Text(
-                    "Styles fill in missing genre tags. Classification and ranking never use the internet.",
+                    "Styles fill in missing genre tags. Classification and ranking never use the internet",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -288,7 +293,7 @@ fun SettingsScreen(
             title = { Text("Hidden songs", style = MaterialTheme.typography.titleLarge) },
             text = {
                 if (hiddenSongs.isEmpty()) {
-                    Text("No hidden songs.")
+                    Text("No hidden songs")
                 } else {
                     LazyColumn(
                         modifier = Modifier.heightIn(max = 360.dp),
@@ -343,9 +348,9 @@ private fun SettingsSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
         content()
         Spacer(Modifier.height(4.dp))
         if (showDivider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
