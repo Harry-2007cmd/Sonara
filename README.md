@@ -6,6 +6,7 @@ Sonara is an offline-first, private Android music player for locally downloaded 
 
 - **Library:** folder import without copying files, rescan, browsing by songs, artists, albums, genres and styles, or folders, search, sorting (title, artist, recently added), multi-select, song tags and album art.
 - **Playback:** play/pause, next/previous, seek, shuffle or repeat, mini player, full Now Playing screen, background playback with notification and lock screen controls, pause on headphone unplug.
+- **Sound:** gentle bass/treble EQ (105 Hz and 10 kHz shelves, default +2.0 dB / +1.5 dB, adjustable ±6 dB) and automatic per-song loudness normalization to −18 LUFS with a −1 dBFS peak ceiling. Both are on by default and adjustable in Settings → Sound. ReplayGain/R128 tags are used when present; untagged tracks are analyzed on-device with EBU R128 while charging.
 - **Queue:** play next, add to queue, reorder, remove, restored after restart. Each song appears once.
 - **Playlists:** create, rename, delete, add and remove songs, save the queue as a playlist.
 - **Song management:** hide and restore songs, or delete files permanently.
@@ -141,8 +142,8 @@ Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio
 | Layer | Mechanism | Details |
 | --- | --- | --- |
 | Album art (disk) | `ArtCache` | Extracted embedded artwork is written to `filesDir/art/<fingerprint>.jpg` (path stored on `SongEntity.artPath`); skips rewriting if size matches, rejects path-separator characters, `clear()` deletes all `.jpg` entries. |
-| Library / queue / features (disk) | Room (`sonara.db`, v2) | 7 entities with indices on `fingerprint` (unique), `artist`, `album`, playlist position; `Flow`-based DAOs; batched upserts (100–200 rows); `queue_meta` seeded on create; migration 1→2 adds `songs.isHidden`. |
-| Settings & learned weights (disk) | DataStore Preferences (`sonara_prefs`) | SAF tree URIs, dynamic color, AI toggle, serialized re-ranking weights; updates batched via `adjustWeights`. |
+| Library / queue / features (disk) | Room (`sonara.db`, v3) | 8 entities with indices on `fingerprint` (unique), `artist`, `album`, playlist position; `Flow`-based DAOs; batched upserts (100–200 rows); `queue_meta` seeded on create; migration 1→2 adds `songs.isHidden`, 2→3 adds `track_loudness` (per-song gain/peak/source for normalization). |
+| Settings & sound (disk) | DataStore Preferences (`sonara_prefs`) | SAF tree URIs, dynamic color, AI toggle, serialized re-ranking weights (batched via `adjustWeights`), and Sound settings (EQ on/off, bass/treble dB, normalization on/off). |
 | Audio bytes | **None** | No `CacheDataSource` / `SimpleCache` for ExoPlayer; audio streams directly from SAF document URIs and library files are never copied. |
 | Images (memory/disk) | Coil Compose defaults | Not customized in code; Coil's default memory/disk caches handle decoded artwork from `artPath`. |
 | Network / HTTP | **None** | Offline-only app; no OkHttp, no HTTP cache, no network calls. |
@@ -150,12 +151,12 @@ Media3's default `MediaSessionService.onTaskRemoved()` intentionally keeps audio
 | Recommendations (in-memory) | `Map` lookups + deterministic embeddings | 64-byte hashes from `StyleClassifier` (FNV-1a style hashing), cached in `audio_features`, combined with last 200 `PlayEvent` rows and DataStore weights on `Dispatchers.Default`; `distinctUntilChanged()` suppresses identical results. |
 | UI state | `StateFlow` + `WhileSubscribed(5_000)` | ViewModels keep flows active for 5 s after the last subscriber; `publish()` avoids re-emitting equal `PlayerUiState`; 500 ms position ticker only while playing; 300 ms debounce on queue writes. |
 
-Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, Coil `ImageLoader`/`DiskCache` tuning, ExoPlayer `SimpleCache`/`DownloadManager`, OkHttp/HTTP caching, Room FTS, WorkManager `Constraints` or periodic work. `WorkManager` uses unique-name work with `ExistingWorkPolicy.KEEP` to deduplicate index/style scans.
+Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, Coil `ImageLoader`/`DiskCache` tuning, ExoPlayer `SimpleCache`/`DownloadManager`, OkHttp/HTTP caching, Room FTS, or periodic work. `WorkManager` uses unique-name work with `ExistingWorkPolicy.KEEP` to deduplicate index/style/loudness scans; only the loudness scan (`sonara_loudness`) is constrained to charging + battery not low.
 
 ## Testing
 
 ```powershell
-.\gradlew.bat test                    # 18 JVM unit tests
+.\gradlew.bat test                    # 38 JVM unit tests
 .\gradlew.bat :app:testDebugUnitTest  # debug variant only
 .\gradlew.bat connectedAndroidTest    # 1 instrumented test (device/emulator required)
 ```
@@ -168,6 +169,10 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 | `util/QueueOpsTest.kt` | 8 | `insertAt`, `remove`, `removeByIds`, `notIn`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation |
 | `data/classifier/StyleClassifierTest.kt` | 3 | Tagged genre confidence, folder-token style inference, deterministic 64-byte embedding |
 | `data/recommendation/OnDeviceRecommenderTest.kt` | 3 | Similar-style ranking after a completed play, AI disabled ignoring history, diverse cold-start selection |
+| `audio/BiquadTest.kt` | 4 | Low/high shelf frequency response, identity passthrough, unity at 0 dB |
+| `audio/EbuR128Test.kt` | 6 | Stereo/mono 1 kHz loudness calibration at 48 kHz and 44.1 kHz, silence/short clips, relative gate, gain/peak policy |
+| `audio/DspCoreTest.kt` | 5 | Unity passthrough, capped normalization gain, auto headroom preventing clipping, gain ramp smoothness, reset snap |
+| `data/loudness/ReplayGainTagsTest.kt` | 5 | ID3v2.3/2.4 TXXX parsing, Vorbis comments, ReplayGain preference over R128, R128 reference conversion, malformed input safety |
 
 **Instrumented tests (`app/src/androidTest/java`)**
 
@@ -180,7 +185,7 @@ Instrumented tests require a connected device or emulator.
 ## Known limitations
 
 - The imported folder must remain available; if it is moved/deleted or permission is revoked, re-import/relocate the folder. Permanent delete requires write access to the SAF folder; folders imported by older builds with read-only permission must be re-imported once before deleting files.
-- No tag editing, lyrics, equalizer, Android Auto, streaming, or accounts.
+- No tag editing, lyrics, hi-res/bit-perfect output, Android Auto, streaming, or accounts. Playback runs through a 16-bit audio sink with the EQ/normalization DSP stage.
 - The on-device classifier and ranker use deterministic local embeddings rather than a bundled pretrained TFLite artifact; no model download or network access is required.
 - Unsupported or corrupt files are indexed but marked unavailable and should not crash the queue.
 - Tests require a valid Android SDK path (`local.properties` / `ANDROID_HOME`).
