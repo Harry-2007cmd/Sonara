@@ -18,6 +18,7 @@ import dev.sonara.player.playback.PlaybackService
 import dev.sonara.player.playback.PlayerController
 import dev.sonara.player.ui.SonaraApp
 import dev.sonara.player.ui.theme.SonaraTheme
+import dev.sonara.player.work.LoudnessWorker
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -35,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LoudnessWorker.enqueue(this)
 
         var dynamicColor by mutableStateOf(false)
         lifecycleScope.launch {
