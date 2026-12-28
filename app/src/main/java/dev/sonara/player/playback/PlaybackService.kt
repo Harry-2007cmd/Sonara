@@ -7,8 +7,15 @@ import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -16,6 +23,13 @@ import androidx.media3.session.SessionToken
 import dagger.hilt.android.AndroidEntryPoint
 import dev.sonara.player.MainActivity
 import dev.sonara.player.R
+import dev.sonara.player.audio.DspCore
+import dev.sonara.player.audio.SonaraDspProcessor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Foreground service that owns the ExoPlayer instance and the system media session. */
@@ -24,6 +38,12 @@ import javax.inject.Inject
 class PlaybackService : MediaSessionService() {
     @Inject
     lateinit var playerController: PlayerController
+
+    @Inject
+    lateinit var soundSettings: SoundSettings
+
+    private val dspProcessor = SonaraDspProcessor()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
@@ -44,9 +64,22 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player = ExoPlayer.Builder(this)
+            .setRenderersFactory(ProcessorRenderersFactory(this, dspProcessor))
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .build()
+            .also { exo ->
+                exo.addListener(object : Player.Listener {
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = pushParams()
+                    override fun onTimelineChanged(timeline: Timeline, reason: Int) = pushParams()
+                    override fun onPlaybackStateChanged(playbackState: Int) = pushParams()
+                })
+            }
+
+        scope.launch {
+            soundSettings.state.collect { pushParams() }
+        }
+        pushParams()
 
         val openApp = PendingIntent.getActivity(
             this,
@@ -78,8 +111,26 @@ class PlaybackService : MediaSessionService() {
         // calling super.
     }
 
+    /** Pushes the current preferences and the current track's loudness into the DSP processor. */
+    private fun pushParams() {
+        val state = soundSettings.state.value
+        val songId = player?.currentMediaItem?.mediaId?.toLongOrNull()
+        val gain = songId?.let { state.gains[it] }
+        dspProcessor.setParams(
+            DspCore.Params(
+                eqEnabled = state.eqEnabled,
+                bassDb = state.bassDb,
+                trebleDb = state.trebleDb,
+                normalizationEnabled = state.normalizationEnabled,
+                trackGainDb = gain?.gainDb ?: 0f,
+                trackPeakDb = gain?.peakDb,
+            ),
+        )
+    }
+
     /** Stops audio, removes the notification/media controls, and stops the foreground service. */
     private fun stopPlaybackAndSelf() {
+        scope.cancel()
         val currentPlayer = player
         val currentSession = session
         player = null
@@ -99,6 +150,23 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         stopPlaybackAndSelf()
         super.onDestroy()
+    }
+
+    /** Audio sink with Sonara's DSP stage; float output stays off so our processor sees every track. */
+    @UnstableApi
+    private class ProcessorRenderersFactory(
+        context: Context,
+        private val processor: AudioProcessor,
+    ) : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioOutputPlaybackParams: Boolean,
+        ): AudioSink = DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(false)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+            .setAudioProcessors(arrayOf(processor))
+            .build()
     }
 
     companion object {
