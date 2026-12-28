@@ -29,7 +29,7 @@ Sonara is an offline-first, private Android music player for locally downloaded 
 - Style classification results and indexed songs are written in batches.
 - Queue state is persisted with a 300 ms debounce, flushed immediately on app-task removal, and the in-app `MediaController` is released so the foreground service can be destroyed cleanly.
 
-See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the full build plan and decisions. See [`UI_DESIGN_HANDOFF.md`](UI_DESIGN_HANDOFF.md) for the screen-by-screen feature brief to give to a designer.
+See [`offline-ai-music-player-plan.md`](offline-ai-music-player-plan.md) for the full build plan and decisions.
 
 ## Tech stack
 
