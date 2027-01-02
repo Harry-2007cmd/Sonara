@@ -57,6 +57,7 @@ data class QueueMetaEntity(
     val shuffle: Boolean = false,
     val repeatMode: Int = 0,
     val positionMs: Long = 0L,
+    val explicitSongIds: String = "",
 )
 
 @Entity(tableName = "queue_items", primaryKeys = ["queueId", "songId"])
@@ -85,6 +86,23 @@ data class AudioFeatureEntity(
     val energy: Float?,
     val tempo: Float?,
 )
+
+@Entity(tableName = "track_loudness")
+data class TrackLoudnessEntity(
+    @PrimaryKey val songId: Long,
+    val gainDb: Float,
+    val peakDb: Float?,
+    val source: String,
+    val updatedAt: Long,
+) {
+    companion object {
+        const val SOURCE_TAG = "tag"
+        const val SOURCE_ANALYSIS = "analysis"
+        const val SOURCE_UNAVAILABLE = "unavailable"
+    }
+}
+
+data class MissingLoudness(val songId: Long, val uri: String)
 
 /** Projection used by the grouping queries (artist/album/genre/folder). */
 data class GroupProjection(

@@ -10,6 +10,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.sonara.player.data.db.LoudnessDao
 import dev.sonara.player.data.db.SonaraDatabase
 import dev.sonara.player.data.repository.DefaultMusicRepository
 import dev.sonara.player.data.repository.MusicRepository
@@ -36,9 +37,12 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): SonaraDatabase =
         Room.databaseBuilder(context, SonaraDatabase::class.java, "sonara.db")
-            .addMigrations(SonaraDatabase.MIGRATION_1_2)
+            .addMigrations(SonaraDatabase.MIGRATION_1_2, SonaraDatabase.MIGRATION_2_3, SonaraDatabase.MIGRATION_3_4)
             .addCallback(SonaraDatabase.SeedCallback)
             .build()
+
+    @Provides
+    fun provideLoudnessDao(database: SonaraDatabase): LoudnessDao = database.loudnessDao()
 
     @Provides
     @Singleton

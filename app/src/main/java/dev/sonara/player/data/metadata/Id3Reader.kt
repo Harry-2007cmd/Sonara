@@ -168,7 +168,7 @@ class Id3Reader @Inject constructor(
                 "TYER" -> year = decodeText(body)?.let { firstNumber(it) }
                 "TDRC" -> year = decodeText(body)?.let { firstNumber(it) }
                 "TRCK" -> trackNumber = decodeText(body)?.substringBefore('/')?.let { firstNumber(it) }
-                "APIC" -> if (artBytes == null) artBytes = decodePicture(body)
+                "APIC" -> if (artBytes == null) artBytes = decodeApicPicture(body)
             }
             offset = bodyEnd
         }
@@ -210,31 +210,6 @@ class Id3Reader @Inject constructor(
         }
         val decoded = String(bytes, charset).replace("\u0000", "").trim()
         return decoded.takeIf { it.isNotBlank() }
-    }
-
-    private fun decodePicture(body: ByteArray): ByteArray? {
-        if (body.isEmpty()) return null
-        val encoding = body[0].toInt() and 0xFF
-        var pos = findTerminator(body, 1, encoding)
-        if (pos >= body.size) return null
-        pos++ // picture type
-        if (pos >= body.size) return null
-        pos = findTerminator(body, pos, encoding)
-        if (pos >= body.size) return null
-        val art = body.copyOfRange(pos, body.size)
-        return art.takeIf { it.isNotEmpty() }
-    }
-
-    private fun findTerminator(body: ByteArray, start: Int, encoding: Int): Int {
-        var index = start
-        if (encoding == 1 || encoding == 2) {
-            while (index + 1 < body.size && !(body[index] == 0.toByte() && body[index + 1] == 0.toByte())) {
-                index += 2
-            }
-        } else {
-            while (index < body.size && body[index] != 0.toByte()) index++
-        }
-        return index
     }
 
     private fun cleanIso(bytes: ByteArray, start: Int, length: Int): String? =
@@ -307,4 +282,39 @@ class Id3Reader @Inject constructor(
             "Polka", "Retro", "Musical", "Rock & Roll", "Hard Rock",
         )
     }
+}
+
+/** Extracts the picture data from an ID3v2 APIC frame body. */
+internal fun decodeApicPicture(body: ByteArray): ByteArray? {
+    if (body.isEmpty()) return null
+    val encoding = body[0].toInt() and 0xFF
+
+    // MIME type is always an ISO-8859-1 string with a single-byte terminator.
+    var pos = findTerminator(body, 1, wide = false)
+    if (pos >= body.size) return null
+    pos++ // MIME terminator
+
+    // Skip the single picture type byte.
+    if (pos >= body.size) return null
+    pos++
+
+    val wide = encoding == 1 || encoding == 2
+    pos = findTerminator(body, pos, wide)
+    if (pos >= body.size) return null
+    pos += if (wide) 2 else 1
+
+    if (pos > body.size) return null
+    return body.copyOfRange(pos, body.size).takeIf { it.isNotEmpty() }
+}
+
+private fun findTerminator(body: ByteArray, start: Int, wide: Boolean): Int {
+    var index = start
+    if (wide) {
+        while (index + 1 < body.size && !(body[index] == 0.toByte() && body[index + 1] == 0.toByte())) {
+            index += 2
+        }
+    } else {
+        while (index < body.size && body[index] != 0.toByte()) index++
+    }
+    return index
 }

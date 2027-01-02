@@ -106,9 +106,13 @@ class StyleClassifier @Inject constructor() {
         return result
     }
 
-    private companion object {
-        const val EMBEDDING_SIZE = 64
-        val STYLE_KEYWORDS = mapOf(
+    companion object {
+        private const val EMBEDDING_SIZE = 64
+
+        val KNOWN_STYLES: List<String>
+            get() = STYLE_KEYWORDS.keys.toList()
+
+        private val STYLE_KEYWORDS = mapOf(
             "Rock" to listOf("rock", "grunge", "punk", "alternative"),
             "Metal" to listOf("metal", "death", "thrash", "hardcore"),
             "Jazz" to listOf("jazz", "bop", "swing", "bebop"),

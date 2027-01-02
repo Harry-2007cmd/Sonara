@@ -47,6 +47,8 @@ class OnDeviceRecommender @Inject constructor(
         val weights = DEFAULT_WEIGHTS + prefs.rerankWeights.mapValues { (_, value) -> value.coerceIn(0f, 2f) }
         // When AI is off, keep cold-start browsing but do not learn from history.
         val effectiveEvents = if (prefs.aiEnabled) events else emptyList()
+        val hasHistory = effectiveEvents.isNotEmpty()
+        val preferredStyles = prefs.preferredStyles.map { it.lowercase() }.toSet()
         val now = System.currentTimeMillis()
 
         val profile = FloatArray(classifier.embeddingOf(playable.first()).size)
@@ -95,7 +97,13 @@ class OnDeviceRecommender @Inject constructor(
                 val popularity = (playCounts[song.id] ?: 0).toFloat() / maxPlay * weights.getValue("popularity")
                 val freshness = (song.dateAdded - minDate).toFloat() / dateSpan * weights.getValue("freshness")
                 val discovery = jitter(song.fingerprint) * weights.getValue("discovery")
-                song to (similarity + styleAffinity + popularity + freshness + discovery)
+                // Explicit onboarding picks seed the very first ranking, including when AI learning is off.
+                val preferredBoost = if (!hasHistory && style.lowercase() in preferredStyles) {
+                    PREFERRED_STYLE_BOOST
+                } else {
+                    0f
+                }
+                song to (similarity + styleAffinity + popularity + freshness + discovery + preferredBoost)
             }
             .sortedByDescending { it.second }
             .map { it.first }
@@ -200,6 +208,8 @@ class OnDeviceRecommender @Inject constructor(
     private fun abs(value: Float): Float = if (value < 0f) -value else value
 
     private companion object {
+        const val PREFERRED_STYLE_BOOST = 1f
+
         val DEFAULT_WEIGHTS = mapOf(
             "similarity" to 1.0f,
             "style" to 0.8f,

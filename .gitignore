@@ -92,3 +92,8 @@ logs/
 *.apks
 *.idsig
 *.dex
+
+# Local generated artifacts
+android-on-device-ai-music-player.json
+graphify-out/
+tmp/

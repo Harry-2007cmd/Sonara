@@ -273,3 +273,39 @@ interface AudioFeatureDao {
     @Query("DELETE FROM audio_features WHERE songId IN (:songIds)")
     suspend fun deleteBySongIds(songIds: List<Long>)
 }
+
+@Dao
+interface LoudnessDao {
+    @Query("SELECT * FROM track_loudness")
+    fun observeAll(): Flow<List<TrackLoudnessEntity>>
+
+    @Query(
+        """
+        SELECT s.id AS songId, s.uri AS uri
+        FROM songs s
+        LEFT JOIN track_loudness l ON l.songId = s.id
+        WHERE l.songId IS NULL AND s.isPlayable = 1 AND s.isHidden = 0
+        ORDER BY s.id ASC
+        LIMIT :limit
+        """,
+    )
+    suspend fun songsMissing(limit: Int): List<MissingLoudness>
+
+    @Upsert
+    suspend fun upsert(row: TrackLoudnessEntity)
+
+    @Query("DELETE FROM track_loudness WHERE songId IN (:songIds)")
+    suspend fun deleteBySongIds(songIds: List<Long>)
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM track_loudness l
+        INNER JOIN songs s ON s.id = l.songId
+        WHERE s.isHidden = 0 AND s.isPlayable = 1 AND l.source != 'unavailable'
+        """,
+    )
+    fun observeMeasuredCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM songs WHERE isHidden = 0 AND isPlayable = 1")
+    fun observePlayableCount(): Flow<Int>
+}

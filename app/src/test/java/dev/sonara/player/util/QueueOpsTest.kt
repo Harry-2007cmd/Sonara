@@ -101,6 +101,18 @@ class QueueOpsTest {
     }
 
     @Test
+    fun `explicitUpcomingIds keeps only explicitly queued songs after current index`() {
+        val playback = listOf(1L, 2L, 3L, 4L, 5L)
+        // User explicitly queued songs 4 and 2 while playing 1 (playback order follows list order).
+        assertEquals(listOf(2L, 4L), QueueOps.explicitUpcomingIds(playback, setOf(2L, 4L), currentIndex = 0))
+        // Song 2 has started playing, so only upcoming song 4 remains in the explicit queue.
+        assertEquals(listOf(4L), QueueOps.explicitUpcomingIds(playback, setOf(2L, 4L), currentIndex = 1))
+        assertEquals(emptyList<Long>(), QueueOps.explicitUpcomingIds(playback, emptySet(), currentIndex = 0))
+        assertEquals(emptyList<Long>(), QueueOps.explicitUpcomingIds(emptyList(), setOf(2L), currentIndex = 0))
+        assertEquals(emptyList<Long>(), QueueOps.explicitUpcomingIds(playback, setOf(1L), currentIndex = 0))
+    }
+
+    @Test
     fun notIn_skipsQueuedAndRepeatedIds() {
         val result = QueueOps.notIn(listOf(1L, 2L), listOf(2L, 3L, 3L, 4L)) { it }
         assertEquals(listOf(3L, 4L), result)

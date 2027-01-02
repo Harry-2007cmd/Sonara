@@ -1,67 +1,69 @@
 package dev.sonara.player
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import dev.sonara.player.data.prefs.AppPreferences
+import dev.sonara.player.appearance.AppearanceSettings
 import dev.sonara.player.playback.PlaybackService
 import dev.sonara.player.playback.PlayerController
 import dev.sonara.player.ui.SonaraApp
+import dev.sonara.player.ui.onboarding.OnboardingScreen
+import dev.sonara.player.ui.onboarding.OnboardingViewModel
 import dev.sonara.player.ui.theme.SonaraTheme
-import kotlinx.coroutines.launch
+import dev.sonara.player.ui.wallpaper.WallpaperBackdrop
+import dev.sonara.player.work.LoudnessWorker
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject
-    lateinit var preferences: AppPreferences
+    lateinit var appearanceSettings: AppearanceSettings
 
     @Inject
     lateinit var playerController: PlayerController
 
-    private val requestPermissions = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { /* Permissions are re-checked at the point of use. */ }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        var dynamicColor by mutableStateOf(false)
-        lifecycleScope.launch {
-            preferences.prefs.collect { dynamicColor = it.dynamicColor }
-        }
+        LoudnessWorker.enqueue(this)
 
         setContent {
-            SonaraTheme(dynamicColor = dynamicColor) {
-                SonaraApp()
+            val appearance by appearanceSettings.state.collectAsStateWithLifecycle()
+            val onboardingViewModel: OnboardingViewModel = hiltViewModel()
+            val onboarding by onboardingViewModel.state.collectAsStateWithLifecycle()
+            SonaraTheme(
+                themeId = appearance.themeId,
+                dynamicColor = appearance.dynamicColor,
+            ) {
+                when {
+                    onboarding.completed -> Box(modifier = Modifier.fillMaxSize()) {
+                        WallpaperBackdrop(appearance = appearance)
+                        SonaraApp(
+                            modifier = Modifier.fillMaxSize(),
+                            wallpaperActive = appearance.wallpaperActive,
+                        )
+                    }
+                    onboarding.loaded -> OnboardingScreen(
+                        state = onboarding,
+                        onAddTreeUri = onboardingViewModel::addTreeUri,
+                        onFinish = onboardingViewModel::finish,
+                    )
+                    else -> Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {}
+                }
             }
         }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        val permissions = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                permissions += Manifest.permission.POST_NOTIFICATIONS
-            }
-            if (checkSelfPermission(Manifest.permission.READ_MEDIA_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                permissions += Manifest.permission.READ_MEDIA_AUDIO
-            }
-        } else if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        if (permissions.isNotEmpty()) requestPermissions.launch(permissions.toTypedArray())
     }
 
     /**

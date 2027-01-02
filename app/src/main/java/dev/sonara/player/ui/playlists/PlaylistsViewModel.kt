@@ -49,10 +49,10 @@ class PlaylistsViewModel @Inject constructor(
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             val queue = repository.observeQueue().first()
-            if (queue.songIds.isEmpty()) return@launch
-            val songs = repository.getSongs(queue.songIds).filter { it.isPlayable && !it.isHidden }
+            if (queue.explicitSongIds.isEmpty()) return@launch
+            val songs = repository.getSongs(queue.explicitSongIds).filter { it.isPlayable && !it.isHidden }
             val byId = songs.associateBy { it.id }
-            val orderedIds = queue.songIds.mapNotNull { byId[it]?.id }
+            val orderedIds = queue.explicitSongIds.mapNotNull { byId[it]?.id }
             if (orderedIds.isEmpty()) return@launch
             val id = repository.createPlaylist(trimmed)
             repository.addSongsToPlaylist(id, orderedIds)

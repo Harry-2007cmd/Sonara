@@ -19,6 +19,7 @@ class IndexWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result = try {
         val result = indexer.index()
+        LoudnessWorker.enqueue(applicationContext)
         setProgressAsync(
             Data.Builder()
                 .putInt(KEY_DISCOVERED, result.discovered)

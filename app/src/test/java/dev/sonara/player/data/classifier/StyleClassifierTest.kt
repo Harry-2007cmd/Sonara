@@ -50,4 +50,11 @@ class StyleClassifierTest {
         val song = song("Track 3")
         assertEquals(classifier.embeddingOf(song).toList(), classifier.embeddingOf(song).toList())
     }
+
+    @Test
+    fun `known styles list exposes the classifier styles for onboarding chips`() {
+        assertEquals(12, StyleClassifier.KNOWN_STYLES.size)
+        assertTrue(StyleClassifier.KNOWN_STYLES.contains("Hip-Hop"))
+        assertTrue(StyleClassifier.KNOWN_STYLES.contains("Ambient"))
+    }
 }
