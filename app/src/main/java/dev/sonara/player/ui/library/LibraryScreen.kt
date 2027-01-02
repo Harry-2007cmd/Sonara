@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sonara.player.data.model.GroupItem
 import dev.sonara.player.data.model.PlaylistInfo
 import dev.sonara.player.data.model.Song
+import dev.sonara.player.ui.LocalWallpaperActive
 import dev.sonara.player.ui.components.EmptyState
 import dev.sonara.player.ui.components.GroupCard
 import dev.sonara.player.ui.components.SongRow
@@ -364,8 +365,9 @@ private fun GroupDetailScreen(
     val songs by songsFlow.collectAsStateWithLifecycle()
     var pendingPlaylistSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
 
+    val chrome = if (LocalWallpaperActive.current) Color.Transparent else MaterialTheme.colorScheme.background
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = chrome,
         topBar = {
             TopAppBar(
                 title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -374,7 +376,7 @@ private fun GroupDetailScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome),
             )
         },
     ) { inner ->

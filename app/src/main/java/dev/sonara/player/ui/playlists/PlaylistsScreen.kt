@@ -63,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sonara.player.data.model.PlaylistInfo
 import dev.sonara.player.data.model.Song
+import dev.sonara.player.ui.LocalWallpaperActive
 import dev.sonara.player.ui.components.EmptyState
 import dev.sonara.player.ui.components.PaperCard
 import dev.sonara.player.ui.components.SongRow
@@ -337,15 +338,16 @@ private fun PlaylistDetailScreen(
     val songsFlow = remember(playlist.id) { viewModel.playlistSongs(playlist.id) }
     val songs by songsFlow.collectAsStateWithLifecycle()
 
+    val chrome = if (LocalWallpaperActive.current) Color.Transparent else MaterialTheme.colorScheme.background
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = chrome,
         topBar = {
             TopAppBar(
                 title = { Text(playlist.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome),
             )
         },
     ) { inner ->

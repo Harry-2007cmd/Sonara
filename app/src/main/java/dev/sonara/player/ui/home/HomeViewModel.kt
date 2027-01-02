@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -22,7 +23,7 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: MusicRepository,
-    preferences: AppPreferences,
+    private val preferences: AppPreferences,
     private val recommender: OnDeviceRecommender,
     private val player: PlayerController,
 ) : ViewModel() {
@@ -31,6 +32,11 @@ class HomeViewModel @Inject constructor(
 
     val songCount: StateFlow<Int> = repository.observeSongCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val userName: StateFlow<String> = preferences.prefs
+        .map { it.userName }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
     val recommendations: StateFlow<OnDeviceRecommender.Sections> = combine(
         repository.observeSongs(),

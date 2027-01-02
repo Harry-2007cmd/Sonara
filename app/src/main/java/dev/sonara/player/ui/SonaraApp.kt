@@ -1,5 +1,10 @@
 package dev.sonara.player.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -43,11 +49,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +84,7 @@ import dev.sonara.player.ui.library.LibraryScreen
 import dev.sonara.player.ui.player.PlayerScreen
 import dev.sonara.player.ui.playlists.PlaylistsScreen
 import dev.sonara.player.ui.search.SearchScreen
+import dev.sonara.player.ui.settings.AppearanceScreen
 import dev.sonara.player.ui.settings.SettingsScreen
 import dev.sonara.player.ui.theme.OliveSage
 
@@ -85,6 +94,7 @@ private sealed class RootRoute(val route: String, val label: String) {
     data object Playlists : RootRoute("playlists", "Playlists")
     data object Settings : RootRoute("settings", "Settings")
     data object Search : RootRoute("search", "Search")
+    data object Appearance : RootRoute("appearance", "Appearance")
     data object NowPlaying : RootRoute("now_playing/{songId}", "Now Playing") {
         fun create(songId: Long? = null) = "now_playing/${songId ?: -1L}"
     }
@@ -92,11 +102,19 @@ private sealed class RootRoute(val route: String, val label: String) {
 
 private val bottomRoutes = listOf(RootRoute.Home, RootRoute.Library, RootRoute.Playlists, RootRoute.Settings)
 
+/** True only while a wallpaper is drawn behind the app; screens drop opaque fills only then. */
+val LocalWallpaperActive = staticCompositionLocalOf { false }
+
 @Composable
-fun SonaraApp() {
+fun SonaraApp(
+    modifier: Modifier = Modifier,
+    wallpaperActive: Boolean = false,
+) {
     val navController = rememberNavController()
+    val scaffoldBackground = if (wallpaperActive) Color.Transparent else MaterialTheme.colorScheme.background
     val viewModel: SonaraViewModel = hiltViewModel()
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val lyricsState by viewModel.lyrics.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -128,23 +146,27 @@ fun SonaraApp() {
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showChrome = currentRoute != RootRoute.NowPlaying.route
+    val showBottomBar = showChrome && currentRoute != RootRoute.Appearance.route
     // Only Home carries the global "Sonara" header; every other screen draws its own title.
     val showHomeHeader = currentRoute == RootRoute.Home.route
     val needsStatusInset = showChrome && !showHomeHeader
 
+    CompositionLocalProvider(LocalWallpaperActive provides wallpaperActive) {
     Scaffold(
+        modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = scaffoldBackground,
         topBar = {
             if (showHomeHeader) {
                 HomeHeader(
                     onSearch = { navController.navigate(RootRoute.Search.route) { launchSingleTop = true } },
+                    background = scaffoldBackground,
                 )
             }
         },
         bottomBar = {
-            if (showChrome) {
-                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+            if (showBottomBar) {
+                Column(modifier = Modifier.background(scaffoldBackground)) {
                     playerState.currentSong?.let { song ->
                         MiniPlayer(
                             state = playerState,
@@ -156,7 +178,7 @@ fun SonaraApp() {
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.background,
+                        containerColor = scaffoldBackground,
                         tonalElevation = 0.dp,
                     ) {
                         bottomRoutes.forEach { route ->
@@ -194,6 +216,18 @@ fun SonaraApp() {
                 .fillMaxSize()
                 .padding(inner)
                 .then(if (needsStatusInset) Modifier.statusBarsPadding() else Modifier),
+            enterTransition = {
+                fadeIn(tween(200)) + slideInVertically(tween(200), initialOffsetY = { it / 28 })
+            },
+            exitTransition = {
+                fadeOut(tween(150)) + slideOutVertically(tween(150), targetOffsetY = { -it / 40 })
+            },
+            popEnterTransition = {
+                fadeIn(tween(200)) + slideInVertically(tween(200), initialOffsetY = { -it / 40 })
+            },
+            popExitTransition = {
+                fadeOut(tween(150)) + slideOutVertically(tween(150), targetOffsetY = { it / 28 })
+            },
         ) {
             composable(RootRoute.Home.route) {
                 HomeScreen(
@@ -213,7 +247,7 @@ fun SonaraApp() {
                     },
                     onPlayStyle = viewModel::playStyle,
                     onAddStyleToQueue = viewModel::addStyleToQueue,
-                    queueSongIds = playerState.queue.map { it.id }.toSet(),
+                    queueSongIds = playerState.manualQueue.map { it.id }.toSet(),
                 )
             }
             composable(RootRoute.Library.route) {
@@ -237,7 +271,7 @@ fun SonaraApp() {
             }
             composable(RootRoute.Playlists.route) {
                 PlaylistsScreen(
-                    queueSongs = playerState.queue,
+                    queueSongs = playerState.manualQueue,
                     onPlaySong = { songs, index -> viewModel.playSongs(songs, index) },
                     onPlayNext = { viewModel.playNext(it) },
                     onAddToQueue = { viewModel.addToQueue(it) },
@@ -247,7 +281,18 @@ fun SonaraApp() {
                 )
             }
             composable(RootRoute.Settings.route) {
-                SettingsScreen(onMessage = viewModel::showMessage)
+                SettingsScreen(
+                    onMessage = viewModel::showMessage,
+                    onOpenAppearance = {
+                        navController.navigate(RootRoute.Appearance.route) { launchSingleTop = true }
+                    },
+                )
+            }
+            composable(RootRoute.Appearance.route) {
+                AppearanceScreen(
+                    onBack = { navController.popBackStack() },
+                    onMessage = viewModel::showMessage,
+                )
             }
             composable(RootRoute.Search.route) {
                 SearchScreen(
@@ -266,6 +311,7 @@ fun SonaraApp() {
             ) {
                 PlayerScreen(
                     state = playerState,
+                    lyricsState = lyricsState,
                     onBack = { navController.popBackStack() },
                     onTogglePlayPause = viewModel::togglePlayPause,
                     onNext = viewModel::skipNext,
@@ -280,6 +326,7 @@ fun SonaraApp() {
                 )
             }
         }
+    }
     }
 
     pendingPlaylistSong?.let { song ->
@@ -362,11 +409,14 @@ private fun ConfirmDialog(
 }
 
 @Composable
-private fun HomeHeader(onSearch: () -> Unit) {
+private fun HomeHeader(
+    onSearch: () -> Unit,
+    background: Color,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(background)
             .statusBarsPadding()
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -474,5 +524,6 @@ private fun RootRoute.icon() = when (this) {
     RootRoute.Playlists -> Icons.AutoMirrored.Filled.PlaylistPlay
     RootRoute.Settings -> Icons.Default.Settings
     RootRoute.Search -> Icons.Default.Search
+    RootRoute.Appearance -> Icons.Default.Palette
     RootRoute.NowPlaying -> Icons.Default.PlayArrow
 }

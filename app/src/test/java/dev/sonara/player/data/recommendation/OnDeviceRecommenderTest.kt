@@ -71,4 +71,29 @@ class OnDeviceRecommenderTest {
         assertTrue(sections.styles.isNotEmpty())
         assertFalse(sections.forYou.map { it.id }.toSet().size != sections.forYou.size)
     }
+
+    @Test
+    fun `cold start prefers chosen styles even when AI is disabled`() {
+        val sections = recommender.rank(
+            songs,
+            emptyList(),
+            emptyList(),
+            AppPrefs(aiEnabled = false, preferredStyles = setOf("Jazz")),
+        )
+        assertEquals(setOf("Jazz"), sections.forYou.take(2).map { it.genre }.toSet())
+    }
+
+    @Test
+    fun `learned history outranks chosen styles once listening begins`() {
+        val events = listOf(
+            PlayEventModel(songId = 1, type = "complete", timestamp = System.currentTimeMillis(), completionRatio = 1f, hourOfDay = 12),
+        )
+        val sections = recommender.rank(
+            songs,
+            events,
+            emptyList(),
+            AppPrefs(aiEnabled = true, preferredStyles = setOf("Jazz")),
+        )
+        assertEquals("Rock", sections.forYou.first().genre)
+    }
 }

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -23,6 +24,8 @@ import androidx.media3.session.SessionToken
 import dagger.hilt.android.AndroidEntryPoint
 import dev.sonara.player.MainActivity
 import dev.sonara.player.R
+import dev.sonara.player.appearance.AppearanceSettings
+import dev.sonara.player.appearance.ThemeCatalog
 import dev.sonara.player.audio.DspCore
 import dev.sonara.player.audio.SonaraDspProcessor
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +45,9 @@ class PlaybackService : MediaSessionService() {
     @Inject
     lateinit var soundSettings: SoundSettings
 
+    @Inject
+    lateinit var appearanceSettings: AppearanceSettings
+
     private val dspProcessor = SonaraDspProcessor()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -51,11 +57,25 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
 
+        val defaultNotificationProvider = DefaultMediaNotificationProvider.Builder(this)
+            .setChannelId("sonara_playback")
+            .setChannelName(R.string.notification_channel)
+            .build()
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider.Builder(this)
-                .setChannelId("sonara_playback")
-                .setChannelName(R.string.notification_channel)
-                .build(),
+            SonaraMediaNotificationProvider(
+                context = this,
+                delegate = defaultNotificationProvider,
+                accentColor = {
+                    val appearance = appearanceSettings.state.value
+                    val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                        Configuration.UI_MODE_NIGHT_YES
+                    ThemeCatalog.notificationAccent(
+                        themeId = appearance.themeId,
+                        dynamicColor = appearance.dynamicColor,
+                        dark = dark,
+                    ).toInt()
+                },
+            ),
         )
 
         val audioAttributes = AudioAttributes.Builder()
@@ -78,6 +98,9 @@ class PlaybackService : MediaSessionService() {
 
         scope.launch {
             soundSettings.state.collect { pushParams() }
+        }
+        scope.launch {
+            appearanceSettings.state.collect { triggerNotificationUpdate() }
         }
         pushParams()
 

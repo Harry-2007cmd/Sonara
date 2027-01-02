@@ -30,6 +30,17 @@ object QueueOps {
         return list.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
     }
 
+    /**
+     * Explicitly queued songs that are still upcoming, in playback order. "Upcoming" means after
+     * [currentIndex]; queued songs that have started playing drop out of the visible queue.
+     */
+    fun explicitUpcomingIds(playbackIds: List<Long>, explicitIds: Set<Long>, currentIndex: Int): List<Long> {
+        if (playbackIds.isEmpty() || explicitIds.isEmpty()) return emptyList()
+        return playbackIds.withIndex()
+            .filter { (index, id) -> index > currentIndex && id in explicitIds }
+            .map { it.value }
+    }
+
     fun <T> ensureUniqueById(items: List<T>, idOf: (T) -> Long): List<T> {
         if (items.isEmpty()) return items
         val seen = HashSet<Long>()

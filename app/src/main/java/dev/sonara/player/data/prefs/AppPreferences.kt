@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.sonara.player.appearance.ThemeCatalog
+import dev.sonara.player.appearance.WallpaperCatalog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -20,13 +22,27 @@ private val Context.sonaraDataStore: DataStore<Preferences> by preferencesDataSt
 data class AppPrefs(
     val treeUris: Set<String> = emptySet(),
     val dynamicColor: Boolean = false,
+    val themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
+    val wallpaperId: String = WallpaperCatalog.DEFAULT_ID,
     val aiEnabled: Boolean = false,
     val rerankWeights: Map<String, Float> = emptyMap(),
     val eqEnabled: Boolean = true,
     val bassGainDb: Float = 2f,
     val trebleGainDb: Float = 1.5f,
     val normalizationEnabled: Boolean = true,
-)
+    val userName: String = "",
+    val preferredStyles: Set<String> = emptySet(),
+    val onboardingCompleted: Boolean = false,
+) {
+    companion object {
+        const val MAX_NAME_LENGTH = 40
+
+        fun normalizeName(value: String): String = value.trim().take(MAX_NAME_LENGTH)
+
+        fun normalizeStyles(styles: Set<String>): Set<String> =
+            styles.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+}
 
 @Singleton
 class AppPreferences @Inject constructor(
@@ -35,24 +51,34 @@ class AppPreferences @Inject constructor(
     private object Keys {
         val TREE_URIS = stringSetPreferencesKey("tree_uris")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val THEME_ID = stringPreferencesKey("theme_id")
+        val WALLPAPER_ID = stringPreferencesKey("wallpaper_id")
         val AI_ENABLED = booleanPreferencesKey("ai_enabled")
         val RERANK_WEIGHTS = stringPreferencesKey("rerank_weights")
         val EQ_ENABLED = booleanPreferencesKey("eq_enabled")
         val BASS_GAIN_DB = floatPreferencesKey("bass_gain_db")
         val TREBLE_GAIN_DB = floatPreferencesKey("treble_gain_db")
         val NORMALIZATION_ENABLED = booleanPreferencesKey("normalization_enabled")
+        val USER_NAME = stringPreferencesKey("user_name")
+        val PREFERRED_STYLES = stringSetPreferencesKey("preferred_styles")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
     val prefs: Flow<AppPrefs> = context.sonaraDataStore.data.map { p ->
         AppPrefs(
             treeUris = p[Keys.TREE_URIS] ?: emptySet(),
             dynamicColor = p[Keys.DYNAMIC_COLOR] ?: false,
+            themeId = p[Keys.THEME_ID] ?: ThemeCatalog.DEFAULT_THEME_ID,
+            wallpaperId = p[Keys.WALLPAPER_ID] ?: WallpaperCatalog.DEFAULT_ID,
             aiEnabled = p[Keys.AI_ENABLED] ?: false,
             rerankWeights = decodeWeights(p[Keys.RERANK_WEIGHTS]),
             eqEnabled = p[Keys.EQ_ENABLED] ?: true,
             bassGainDb = p[Keys.BASS_GAIN_DB] ?: 2f,
             trebleGainDb = p[Keys.TREBLE_GAIN_DB] ?: 1.5f,
             normalizationEnabled = p[Keys.NORMALIZATION_ENABLED] ?: true,
+            userName = AppPrefs.normalizeName(p[Keys.USER_NAME] ?: ""),
+            preferredStyles = AppPrefs.normalizeStyles(p[Keys.PREFERRED_STYLES] ?: emptySet()),
+            onboardingCompleted = p[Keys.ONBOARDING_COMPLETED] ?: false,
         )
     }
 
@@ -69,7 +95,22 @@ class AppPreferences @Inject constructor(
     }
 
     suspend fun setDynamicColor(enabled: Boolean) {
-        context.sonaraDataStore.edit { p -> p[Keys.DYNAMIC_COLOR] = enabled }
+        context.sonaraDataStore.edit { p ->
+            p[Keys.DYNAMIC_COLOR] = enabled
+            p[Keys.THEME_ID] = if (enabled) ThemeCatalog.DYNAMIC_THEME_ID else ThemeCatalog.DEFAULT_THEME_ID
+        }
+    }
+
+    /** Stores the theme and legacy dynamic-color flag in one write so the UI never sees a half state. */
+    suspend fun setThemeSelection(themeId: String, dynamicColor: Boolean) {
+        context.sonaraDataStore.edit { p ->
+            p[Keys.THEME_ID] = themeId
+            p[Keys.DYNAMIC_COLOR] = dynamicColor
+        }
+    }
+
+    suspend fun setWallpaperId(wallpaperId: String) {
+        context.sonaraDataStore.edit { p -> p[Keys.WALLPAPER_ID] = wallpaperId }
     }
 
     suspend fun setAiEnabled(enabled: Boolean) {
@@ -90,6 +131,31 @@ class AppPreferences @Inject constructor(
 
     suspend fun setNormalizationEnabled(enabled: Boolean) {
         context.sonaraDataStore.edit { p -> p[Keys.NORMALIZATION_ENABLED] = enabled }
+    }
+
+    suspend fun setUserName(name: String) {
+        context.sonaraDataStore.edit { p -> p[Keys.USER_NAME] = AppPrefs.normalizeName(name) }
+    }
+
+    suspend fun setPreferredStyles(styles: Set<String>) {
+        context.sonaraDataStore.edit { p -> p[Keys.PREFERRED_STYLES] = AppPrefs.normalizeStyles(styles) }
+    }
+
+    suspend fun completeOnboarding(
+        userName: String,
+        preferredStyles: Set<String>,
+        eqEnabled: Boolean,
+        normalizationEnabled: Boolean,
+        aiEnabled: Boolean,
+    ) {
+        context.sonaraDataStore.edit { p ->
+            p[Keys.USER_NAME] = AppPrefs.normalizeName(userName)
+            p[Keys.PREFERRED_STYLES] = AppPrefs.normalizeStyles(preferredStyles)
+            p[Keys.EQ_ENABLED] = eqEnabled
+            p[Keys.NORMALIZATION_ENABLED] = normalizationEnabled
+            p[Keys.AI_ENABLED] = aiEnabled
+            p[Keys.ONBOARDING_COMPLETED] = true
+        }
     }
 
     /** Applies several feedback deltas in one DataStore write, avoiding repeated UI recomputation. */

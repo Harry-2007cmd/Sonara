@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.sonara.player.data.model.PlayerUiState
 import dev.sonara.player.data.model.PlaylistInfo
+import dev.sonara.player.data.lyrics.Lyrics
+import dev.sonara.player.data.lyrics.LyricsRepository
 import dev.sonara.player.data.model.Song
 import dev.sonara.player.data.repository.MusicRepository
 import dev.sonara.player.playback.PlayerController
@@ -12,17 +14,30 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class LyricsUiState(
+    val songId: Long? = null,
+    val loading: Boolean = false,
+    val lyrics: Lyrics? = null,
+)
 
 @HiltViewModel
 class SonaraViewModel @Inject constructor(
     private val repository: MusicRepository,
     private val player: PlayerController,
+    private val lyricsRepository: LyricsRepository,
 ) : ViewModel() {
     val playerState: StateFlow<PlayerUiState> = player.state
+
+    private val _lyrics = MutableStateFlow(LyricsUiState())
+    val lyrics: StateFlow<LyricsUiState> = _lyrics.asStateFlow()
 
     val playlists: StateFlow<List<PlaylistInfo>> = repository.observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -32,6 +47,20 @@ class SonaraViewModel @Inject constructor(
 
     init {
         player.connect()
+        viewModelScope.launch {
+            player.state
+                .map { it.currentSong }
+                .distinctUntilChanged { old, new -> old?.id == new?.id && old?.uri == new?.uri }
+                .collectLatest { song ->
+                    if (song == null) {
+                        _lyrics.value = LyricsUiState()
+                    } else {
+                        _lyrics.value = LyricsUiState(songId = song.id, loading = true)
+                        val loaded = lyricsRepository.load(song)
+                        _lyrics.value = LyricsUiState(songId = song.id, loading = false, lyrics = loaded)
+                    }
+                }
+        }
     }
 
     fun consumeSnackbar() {

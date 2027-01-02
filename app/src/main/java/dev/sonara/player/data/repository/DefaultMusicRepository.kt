@@ -180,6 +180,7 @@ class DefaultMusicRepository @Inject constructor(
                 shuffle = meta?.shuffle ?: false,
                 repeatMode = meta?.repeatMode ?: 0,
                 positionMs = meta?.positionMs ?: 0L,
+                explicitSongIds = parseIds(meta?.explicitSongIds),
             )
         }
 
@@ -193,6 +194,7 @@ class DefaultMusicRepository @Inject constructor(
             shuffle = snapshot.shuffle,
             repeatMode = snapshot.repeatMode,
             positionMs = snapshot.positionMs.coerceAtLeast(0L),
+            explicitSongIds = snapshot.explicitSongIds.joinToString(","),
         )
         queueDao.replace(items, meta)
     }
@@ -225,6 +227,9 @@ class DefaultMusicRepository @Inject constructor(
         }
     }
 }
+
+private fun parseIds(raw: String?): List<Long> =
+    raw.orEmpty().split(',').mapNotNull { it.trim().toLongOrNull() }
 
 private fun SongEntity.toModel() = Song(
     id = id,

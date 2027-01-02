@@ -60,6 +60,7 @@ fun HomeScreen(
     val recent by viewModel.recentSongs.collectAsStateWithLifecycle()
     val songCount by viewModel.songCount.collectAsStateWithLifecycle()
     val recommendations by viewModel.recommendations.collectAsStateWithLifecycle()
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -68,7 +69,7 @@ fun HomeScreen(
     ) {
         item {
             Column(modifier = Modifier.padding(bottom = 16.dp)) {
-                Text("On this phone", style = MaterialTheme.typography.headlineLarge)
+                Text(currentGreeting(userName), style = MaterialTheme.typography.headlineLarge)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (songCount > 0) {

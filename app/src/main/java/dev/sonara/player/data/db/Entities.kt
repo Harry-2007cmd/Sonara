@@ -57,6 +57,7 @@ data class QueueMetaEntity(
     val shuffle: Boolean = false,
     val repeatMode: Int = 0,
     val positionMs: Long = 0L,
+    val explicitSongIds: String = "",
 )
 
 @Entity(tableName = "queue_items", primaryKeys = ["queueId", "songId"])

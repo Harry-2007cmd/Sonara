@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AudioFeatureEntity::class,
         TrackLoudnessEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class SonaraDatabase : RoomDatabase() {
@@ -39,6 +39,12 @@ abstract class SonaraDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `track_loudness` (`songId` INTEGER NOT NULL, `gainDb` REAL NOT NULL, `peakDb` REAL, `source` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`songId`))",
                 )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE queue_meta ADD COLUMN explicitSongIds TEXT NOT NULL DEFAULT ''")
             }
         }
 

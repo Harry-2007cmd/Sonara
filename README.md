@@ -11,6 +11,7 @@ Sonara is an offline-first, private Android music player for locally downloaded 
 - **Playlists:** create, rename, delete, add and remove songs, save the queue as a playlist.
 - **Song management:** hide and restore songs, or delete files permanently.
 - **Recommendations (on device):** Home suggestions from listening history, style chips, Next up, and style tagging for songs without a genre.
+- **First-run setup:** optional name for the Home greeting, folder import, style picks that seed the first recommendations, and a review of sound defaults; editable later in Settings → Recommendations.
 - **Look and privacy:** warm light theme with optional dynamic colour; works offline with no account or server.
 
 ## Status
@@ -74,8 +75,8 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 ## How to use
 
-1. Launch Sonara and grant the requested permissions.
-2. Go to **Settings -> Import music folder** and pick a folder via the system folder picker (SAF). Read and write URI permissions are persisted so the folder can be rescanned and songs can be permanently deleted.
+1. Launch Sonara. The one-time setup asks for an optional name, offers a folder import, lets you pick favourite styles, and confirms the sound defaults; every step is skippable. No permissions are requested on launch; notification permission is asked only when you import a folder.
+2. Pick a folder via the system folder picker (SAF) during setup or later in **Settings -> Import music folder**. Read and write URI permissions are persisted so the folder can be rescanned and songs can be permanently deleted.
 3. Trigger a rescan from Settings when you add or remove files.
 4. Browse and play from **Home** or **Library** (Songs / Artists / Albums / Genres / Folders), or use search.
 5. Use the mini/full player for playback controls; manage the queue (reorder/remove), create playlists, and control playback from the system notification/background session. Playback continues in the background and with the screen off, and stops when the app is removed from Recent apps.
@@ -83,7 +84,7 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
    - **Shuffle** and **Repeat** are exclusive: turning one on turns the other off.
    - **Play next** moves a song that is already queued; **Add to queue** skips it.
 6. Use the song overflow menu (or multi-select in Library) to remove a song from the queue or a playlist, **Hide from library** (kept out of library, playlists, queue, and future rescans; restore from Settings -> Hidden songs, which also brings it back to its playlists), or **Delete permanently** (deletes the audio file from the device and cleans up library/playlist/feature references). If the file cannot be deleted, the song stays in the library.
-7. In **Settings -> On-device intelligence**, enable AI recommendations and rebuild style tags. Home then shows local recommendations, style chips, and Next up suggestions.
+7. In **Settings -> Recommendations**, edit your name and music taste, enable on-device recommendations, and rebuild style tags. Home then greets you by name and shows local recommendations, style chips, and Next up suggestions.
 
 ## Permissions
 
@@ -156,7 +157,7 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 ## Testing
 
 ```powershell
-.\gradlew.bat test                    # 41 JVM unit tests
+.\gradlew.bat test                    # 71 JVM unit tests
 .\gradlew.bat :app:testDebugUnitTest  # debug variant only
 .\gradlew.bat connectedAndroidTest    # 1 instrumented test (device/emulator required)
 ```
@@ -166,13 +167,18 @@ Not used: LRU/TTL caches, custom eviction for `ArtCache`, `SharedPreferences`, C
 | File | Tests | Covers |
 | --- | --- | --- |
 | `util/FingerprintTest.kt` | 4 | SHA-256 fingerprint determinism, sensitivity to URI/size/name, lowercase hex ≤ 40 chars, blank display name |
-| `util/QueueOpsTest.kt` | 8 | `insertAt`, `remove`, `removeByIds`, `notIn`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation |
-| `data/classifier/StyleClassifierTest.kt` | 3 | Tagged genre confidence, folder-token style inference, deterministic 64-byte embedding |
-| `data/recommendation/OnDeviceRecommenderTest.kt` | 3 | Similar-style ranking after a completed play, AI disabled ignoring history, diverse cold-start selection |
+| `util/QueueOpsTest.kt` | 9 | `insertAt`, `remove`, `removeByIds`, `notIn`, `move` boundary/invalid indices, `ensureUniqueById` deduplication and identity preservation, explicit upcoming queue filtering |
+| `data/classifier/StyleClassifierTest.kt` | 4 | Tagged genre confidence, folder-token style inference, deterministic 64-byte embedding, exposed onboarding style list |
+| `data/recommendation/OnDeviceRecommenderTest.kt` | 5 | Similar-style ranking after a completed play, AI disabled ignoring history, diverse cold-start selection, chosen styles boosting cold start, learned history outranking chosen styles |
+| `data/prefs/AppPrefsTest.kt` | 3 | Profile/onboarding defaults, name trim and 40-character cap, style trimming and blank removal |
+| `ui/home/GreetingTest.kt` | 2 | Time-of-day greeting with trimmed name, blank-name and hour-boundary fallbacks |
 | `audio/BiquadTest.kt` | 4 | Low/high shelf frequency response, identity passthrough, unity at 0 dB |
 | `audio/EbuR128Test.kt` | 7 | Stereo/mono 1 kHz loudness calibration at 48 kHz and 44.1 kHz, silence/short clips, relative gate, gain/peak policy, extreme-gain clamping |
 | `audio/DspCoreTest.kt` | 6 | Unity passthrough, capped normalization gain, auto headroom preventing clipping, gain ramp smoothness, reset snap, extreme gain stability |
 | `data/loudness/ReplayGainTagsTest.kt` | 6 | ID3v2.3/2.4 TXXX parsing, Vorbis comments, ReplayGain preference over R128, R128 reference conversion, malformed/truncated/huge-length input safety |
+| `appearance/AppearanceModelsTest.kt` | 9 | Theme catalog uniqueness/fallbacks, legacy dynamic-color resolution, WCAG text contrast for every theme in light/dark and worst-case wallpaper scrims, glass translucency, notification accent resolution, opt-in default wallpaper, 7 preinstalled 3D scenes, custom-file fallback, resolver state |
+| `appearance/WallpaperPolicyTest.kt` | 6 | Strict per-kind MIME allowlists, safe deterministic custom filenames, size limits, image dimension/decompression-bomb limits, bounded stream copy, color math mixing/compositing |
+| `data/lyrics/LyricsParserTest.kt` | 6 | LRC timestamp/offset/multi-stamp parsing, active-line lookup, unsynced Hinglish/Devanagari preservation, metadata-only rejection, ID3v2 USLT extraction, millisecond SYLT preference, Vorbis comment tags |
 
 **Instrumented tests (`app/src/androidTest/java`)**
 

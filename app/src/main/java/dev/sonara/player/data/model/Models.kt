@@ -46,6 +46,8 @@ data class QueueSnapshot(
     val shuffle: Boolean = false,
     val repeatMode: Int = 0,
     val positionMs: Long = 0L,
+    /** Songs the user explicitly queued with "Add to queue" or "Play next". */
+    val explicitSongIds: List<Long> = emptyList(),
 )
 
 data class PlayEventModel(
@@ -73,7 +75,10 @@ data class PlayerUiState(
     val isPlaying: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    /** Full playback list; not the user-visible queue. */
     val queue: List<Song> = emptyList(),
+    /** Only songs explicitly added via "Add to queue" or "Play next", in upcoming order. */
+    val manualQueue: List<Song> = emptyList(),
     val currentIndex: Int = -1,
     val shuffle: Boolean = false,
     val repeatMode: Int = 0,

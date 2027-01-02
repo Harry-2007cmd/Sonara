@@ -3,6 +3,7 @@ package dev.sonara.player.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -10,78 +11,26 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.sonara.player.appearance.PaletteSpec
+import dev.sonara.player.appearance.ThemeCatalog
+import dev.sonara.player.appearance.ThemeSpec
 
-private val LightColorScheme = lightColorScheme(
-    primary = SonaraLightPrimary,
-    onPrimary = SonaraLightOnPrimary,
-    primaryContainer = SonaraLightPrimaryContainer,
-    onPrimaryContainer = SonaraLightOnPrimaryContainer,
-    secondary = SonaraLightSecondary,
-    onSecondary = SonaraLightOnSecondary,
-    secondaryContainer = SonaraLightSecondaryContainer,
-    onSecondaryContainer = SonaraLightOnSecondaryContainer,
-    tertiary = SonaraLightTertiary,
-    onTertiary = SonaraLightOnTertiary,
-    tertiaryContainer = SonaraLightTertiaryContainer,
-    onTertiaryContainer = SonaraLightOnTertiaryContainer,
-    background = SonaraLightBackground,
-    onBackground = SonaraLightOnBackground,
-    surface = SonaraLightSurface,
-    onSurface = SonaraLightOnSurface,
-    surfaceVariant = SonaraLightSurfaceVariant,
-    onSurfaceVariant = SonaraLightOnSurfaceVariant,
-    outline = SonaraLightOutline,
-    outlineVariant = SonaraLightOutlineVariant,
-    surfaceContainerLowest = SonaraLightSurfaceContainerLowest,
-    surfaceContainerLow = SonaraLightSurfaceContainerLow,
-    surfaceContainer = SonaraLightSurfaceContainer,
-    surfaceContainerHigh = SonaraLightSurfaceContainerHigh,
-    surfaceContainerHighest = SonaraLightSurfaceContainerHighest,
-    error = SonaraLightError,
-    onError = SonaraLightOnError,
-    errorContainer = SonaraLightErrorContainer,
-    onErrorContainer = SonaraLightOnErrorContainer,
-    inverseSurface = EspressoInk,
-    inverseOnSurface = WarmOatmeal,
-    inversePrimary = SonaraDarkPrimary,
+data class SonaraThemeStyle(
+    val spec: ThemeSpec,
+    val dark: Boolean,
+    val glass: Boolean,
+    val surfaceAlpha: Float,
 )
 
-private val DarkColorScheme = darkColorScheme(
-    primary = SonaraDarkPrimary,
-    onPrimary = SonaraDarkOnPrimary,
-    primaryContainer = SonaraDarkPrimaryContainer,
-    onPrimaryContainer = SonaraDarkOnPrimaryContainer,
-    secondary = SonaraDarkSecondary,
-    onSecondary = SonaraDarkOnSecondary,
-    secondaryContainer = SonaraDarkSecondaryContainer,
-    onSecondaryContainer = SonaraDarkOnSecondaryContainer,
-    tertiary = SonaraDarkTertiary,
-    onTertiary = SonaraDarkOnTertiary,
-    tertiaryContainer = SonaraDarkTertiaryContainer,
-    onTertiaryContainer = SonaraDarkOnTertiaryContainer,
-    background = SonaraDarkBackground,
-    onBackground = SonaraDarkOnBackground,
-    surface = SonaraDarkSurface,
-    onSurface = SonaraDarkOnSurface,
-    surfaceVariant = SonaraDarkSurfaceVariant,
-    onSurfaceVariant = SonaraDarkOnSurfaceVariant,
-    outline = SonaraDarkOutline,
-    outlineVariant = SonaraDarkOutlineVariant,
-    surfaceContainerLowest = SonaraDarkSurfaceContainerLowest,
-    surfaceContainerLow = SonaraDarkSurfaceContainerLow,
-    surfaceContainer = SonaraDarkSurfaceContainer,
-    surfaceContainerHigh = SonaraDarkSurfaceContainerHigh,
-    surfaceContainerHighest = SonaraDarkSurfaceContainerHighest,
-    error = SonaraDarkError,
-    onError = SonaraDarkOnError,
-    errorContainer = SonaraDarkErrorContainer,
-    onErrorContainer = SonaraDarkOnErrorContainer,
-    inverseSurface = SonaraDarkOnBackground,
-    inverseOnSurface = SonaraDarkBackground,
-    inversePrimary = SonaraLightPrimary,
-)
+val LocalSonaraThemeStyle = staticCompositionLocalOf {
+    val spec = ThemeCatalog.find(ThemeCatalog.DEFAULT_THEME_ID)
+    SonaraThemeStyle(spec = spec, dark = false, glass = spec.glass, surfaceAlpha = ThemeCatalog.surfaceAlpha(spec))
+}
 
 private val SonaraShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
@@ -91,26 +40,109 @@ private val SonaraShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+private fun PaletteSpec.toColorScheme(surfaceAlpha: Float): ColorScheme = lightColorScheme(
+    primary = Color(primary),
+    onPrimary = Color(onPrimary),
+    primaryContainer = Color(primaryContainer),
+    onPrimaryContainer = Color(onPrimaryContainer),
+    secondary = Color(secondary),
+    onSecondary = Color(onSecondary),
+    secondaryContainer = Color(secondaryContainer),
+    onSecondaryContainer = Color(onSecondaryContainer),
+    tertiary = Color(tertiary),
+    onTertiary = Color(onTertiary),
+    tertiaryContainer = Color(tertiaryContainer),
+    onTertiaryContainer = Color(onTertiaryContainer),
+    background = Color(background),
+    onBackground = Color(onBackground),
+    surface = Color(surface),
+    onSurface = Color(onSurface),
+    surfaceVariant = Color(surfaceVariant),
+    onSurfaceVariant = Color(onSurfaceVariant),
+    outline = Color(outline),
+    outlineVariant = Color(outlineVariant),
+    surfaceContainerLowest = Color(surfaceContainerLowest).copy(alpha = surfaceAlpha),
+    surfaceContainerLow = Color(surfaceContainerLow).copy(alpha = surfaceAlpha),
+    surfaceContainer = Color(surfaceContainer).copy(alpha = surfaceAlpha),
+    surfaceContainerHigh = Color(surfaceContainerHigh).copy(alpha = surfaceAlpha),
+    surfaceContainerHighest = Color(surfaceContainerHighest).copy(alpha = surfaceAlpha),
+    error = Color(error),
+    onError = Color(onError),
+    errorContainer = Color(errorContainer),
+    onErrorContainer = Color(onErrorContainer),
+    inverseSurface = Color(inverseSurface),
+    inverseOnSurface = Color(inverseOnSurface),
+    inversePrimary = Color(inversePrimary),
+)
+
+private fun PaletteSpec.toDarkColorScheme(surfaceAlpha: Float): ColorScheme = darkColorScheme(
+    primary = Color(primary),
+    onPrimary = Color(onPrimary),
+    primaryContainer = Color(primaryContainer),
+    onPrimaryContainer = Color(onPrimaryContainer),
+    secondary = Color(secondary),
+    onSecondary = Color(onSecondary),
+    secondaryContainer = Color(secondaryContainer),
+    onSecondaryContainer = Color(onSecondaryContainer),
+    tertiary = Color(tertiary),
+    onTertiary = Color(onTertiary),
+    tertiaryContainer = Color(tertiaryContainer),
+    onTertiaryContainer = Color(onTertiaryContainer),
+    background = Color(background),
+    onBackground = Color(onBackground),
+    surface = Color(surface),
+    onSurface = Color(onSurface),
+    surfaceVariant = Color(surfaceVariant),
+    onSurfaceVariant = Color(onSurfaceVariant),
+    outline = Color(outline),
+    outlineVariant = Color(outlineVariant),
+    surfaceContainerLowest = Color(surfaceContainerLowest).copy(alpha = surfaceAlpha),
+    surfaceContainerLow = Color(surfaceContainerLow).copy(alpha = surfaceAlpha),
+    surfaceContainer = Color(surfaceContainer).copy(alpha = surfaceAlpha),
+    surfaceContainerHigh = Color(surfaceContainerHigh).copy(alpha = surfaceAlpha),
+    surfaceContainerHighest = Color(surfaceContainerHighest).copy(alpha = surfaceAlpha),
+    error = Color(error),
+    onError = Color(onError),
+    errorContainer = Color(errorContainer),
+    onErrorContainer = Color(onErrorContainer),
+    inverseSurface = Color(inverseSurface),
+    inverseOnSurface = Color(inverseOnSurface),
+    inversePrimary = Color(inversePrimary),
+)
+
 @Composable
 fun SonaraTheme(
-    // Off by default so the warm terracotta identity shows. Users can opt in from Settings.
+    themeId: String = ThemeCatalog.DEFAULT_THEME_ID,
     dynamicColor: Boolean = false,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
+    val effectiveId = ThemeCatalog.effectiveThemeId(themeId, dynamicColor)
+    val spec = ThemeCatalog.find(effectiveId)
+    val surfaceAlpha = ThemeCatalog.surfaceAlpha(spec)
+    val useSystemDynamic = spec.dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        useSystemDynamic -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+        darkTheme -> spec.dark.toDarkColorScheme(surfaceAlpha)
+        else -> spec.light.toColorScheme(surfaceAlpha)
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = SonaraTypography,
-        shapes = SonaraShapes,
-        content = content,
-    )
+    CompositionLocalProvider(
+        LocalSonaraThemeStyle provides SonaraThemeStyle(
+            spec = spec,
+            dark = darkTheme,
+            glass = spec.glass,
+            surfaceAlpha = surfaceAlpha,
+        ),
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = SonaraTypography,
+            shapes = SonaraShapes,
+            content = content,
+        )
+    }
 }
