@@ -118,7 +118,12 @@ class PlaybackService : MediaSessionService() {
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        if (isControllerAllowed(packageName, controllerInfo.packageName, controllerInfo.isTrusted)) {
+            session
+        } else {
+            null
+        }
 
     /**
      * Media3's default keeps audio playing when the task is removed during active playback.
@@ -206,3 +211,7 @@ class PlaybackService : MediaSessionService() {
         )
     }
 }
+
+/** Accepts controllers from this package or controllers trusted by Media3, rejecting all others. */
+internal fun isControllerAllowed(ownPackage: String, controllerPackage: String, trusted: Boolean): Boolean =
+    controllerPackage == ownPackage || trusted
